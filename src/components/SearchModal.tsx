@@ -1,0 +1,412 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  Bookmark,
+  Clock,
+  Loader2,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { searchQuranVerses, type SearchMatch } from '../lib/quranApi';
+
+export const SearchModal: React.FC = () => {
+  const {
+    searchOpen,
+    setSearchOpen,
+    surahs,
+    juzs,
+    openSurah,
+    searchHistory,
+    addSearchHistory,
+    clearSearchHistory,
+    savedSearch,
+    toggleSavedSearch,
+  } = useApp();
+
+  const [query, setQuery] = useState('');
+  const [scope, setScope] = useState<'all' | 'bn' | 'en' | 'ar'>('all');
+  const [matches, setMatches] = useState<SearchMatch[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (searchOpen) {
+      window.setTimeout(() => inputRef.current?.focus(), 60);
+    }
+  }, [searchOpen]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+      } else if (e.key === 'Escape' && searchOpen) {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [searchOpen, setSearchOpen]);
+
+  const referenceJump = useMemo(() => {
+    const trimmed = query.trim();
+    const verseRef = trimmed.match(/^(\d{1,3})\s*[:.]\s*(\d{1,3})$/);
+    if (verseRef) {
+      const s = Number(verseRef[1]);
+      const a = Number(verseRef[2]);
+      const meta = surahs.find((x) => x.id === s);
+      if (meta && a >= 1 && a <= meta.versesCount) {
+        return { type: 'ayah' as const, surah: meta, ayah: a };
+      }
+    }
+    const juzRef = trimmed.match(/^(?:juz|para|পারা)?\s*(\d{1,2})$/i);
+    if (juzRef && (trimmed.toLowerCase().includes('juz') || trimmed.toLowerCase().includes('para') || trimmed.includes('পারা'))) {
+      const num = Number(juzRef[1]);
+      const j = juzs.find((x) => x.juzNumber === num);
+      if (j) {
+        const firstKey = Object.keys(j.verseMapping)[0];
+        const firstVerse = Number((j.verseMapping[firstKey] || '1').split('-')[0]) || 1;
+        return { type: 'juz' as const, juz: j, surahId: Number(firstKey), ayah: firstVerse };
+      }
+    }
+    return null;
+  }, [query, surahs, juzs]);
+
+  const matchedSurahs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return surahs
+      .filter(
+        (s) =>
+          s.nameSimple.toLowerCase().includes(q) ||
+          s.nameEnglishMeaning.toLowerCase().includes(q) ||
+          s.nameBengali.toLowerCase().includes(q) ||
+          s.nameArabic.includes(query.trim()) ||
+          String(s.id) === q
+      )
+      .slice(0, 6);
+  }, [query, surahs]);
+
+  const runSearch = async (overrideQuery?: string) => {
+    const q = (overrideQuery ?? query).trim();
+    if (!q) return;
+    if (overrideQuery !== undefined) setQuery(q);
+    setLoading(true);
+    setSearched(true);
+    addSearchHistory(q, scope);
+    try {
+      const res = await searchQuranVerses(q, scope);
+      setMatches(res);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!searchOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-6 pt-8 sm:pt-16 overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setSearchOpen(false);
+      }}
+    >
+      <div className="w-full max-w-2xl rounded-2xl qm-card overflow-hidden">
+        {/* Search Input Header */}
+        <div className="p-4 border-b border-[var(--qm-border)]">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              runSearch();
+            }}
+            className="flex items-center gap-3"
+          >
+            <Search className="w-5 h-5 text-[var(--qm-primary)] shrink-0" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setSearched(false);
+              }}
+              placeholder="Search Surah, Ayah (e.g. 2:255), Juz 30, Arabic, বাংলা, or English…"
+              className="flex-1 bg-transparent text-sm sm:text-base text-[var(--qm-ink)] placeholder:text-[var(--qm-ink-muted)] outline-none"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setMatches([]);
+                  setSearched(false);
+                }}
+                className="p-1.5 rounded-lg text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="submit"
+              className="px-3.5 py-2 rounded-lg text-xs font-medium bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] hover:bg-[var(--qm-primary-hover)] whitespace-nowrap cursor-pointer"
+            >
+              Search
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(false)}
+              className="p-2 rounded-lg text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] cursor-pointer"
+              aria-label="Close search"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </form>
+
+          {/* Scope selector */}
+          <div className="flex items-center gap-1 mt-3 p-1 bg-[var(--qm-surface-alt)] rounded-lg w-fit">
+            {(
+              [
+                ['all', 'All'],
+                ['bn', 'বাংলা'],
+                ['en', 'English'],
+                ['ar', 'العربية'],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setScope(val)}
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                  scope === val
+                    ? 'bg-[var(--qm-surface)] text-[var(--qm-primary)] shadow-sm'
+                    : 'text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Results Body */}
+        <div className="max-h-[65vh] overflow-y-auto p-4 space-y-5">
+          {/* Quick Reference Jump */}
+          {referenceJump && (
+            <button
+              onClick={() => {
+                if (referenceJump.type === 'ayah') {
+                  openSurah(referenceJump.surah.id, referenceJump.ayah);
+                } else {
+                  openSurah(referenceJump.surahId, referenceJump.ayah);
+                }
+                setSearchOpen(false);
+              }}
+              className="w-full flex items-center justify-between p-3.5 rounded-xl bg-[var(--qm-primary-soft)] hover:opacity-90 transition-opacity text-left cursor-pointer"
+            >
+              <div>
+                <p className="text-xs font-medium text-[var(--qm-primary)]">Direct Jump</p>
+                <p className="text-sm font-semibold text-[var(--qm-ink)] mt-0.5">
+                  {referenceJump.type === 'ayah'
+                    ? `${referenceJump.surah.nameSimple} (${referenceJump.surah.id}:${referenceJump.ayah}) — ${referenceJump.surah.nameBengali}`
+                    : `Juz ${referenceJump.juz.juzNumber} — Start at ${referenceJump.surahId}:${referenceJump.ayah}`}
+                </p>
+              </div>
+              <ArrowUpRight className="w-4 h-4 text-[var(--qm-primary)]" />
+            </button>
+          )}
+
+          {/* Matching Surahs */}
+          {matchedSurahs.length > 0 && (
+            <div>
+              <h4 className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">Surahs</h4>
+              <div className="divide-y divide-[var(--qm-border)] border border-[var(--qm-border)] rounded-xl overflow-hidden">
+                {matchedSurahs.map((s) => (
+                  <button
+                    key={s.id}
+                    onClick={() => {
+                      openSurah(s.id, 1);
+                      setSearchOpen(false);
+                    }}
+                    className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--qm-surface-alt)] transition-colors text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-xs font-semibold tabular-nums text-[var(--qm-primary)] w-7">
+                        {s.id}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[var(--qm-ink)] truncate">
+                          {s.nameSimple}{' '}
+                          <span className="font-normal text-[var(--qm-ink-muted)]">
+                            · {s.nameBengali}
+                          </span>
+                        </p>
+                        <p className="text-xs text-[var(--qm-ink-muted)]">
+                          {s.nameEnglishMeaning} · {s.versesCount} Ayahs ·{' '}
+                          {s.revelationPlace === 'makkah' ? 'Makki' : 'Madani'}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="arabic-text font-quran-uthmani text-lg text-[var(--qm-ink)] shrink-0">
+                      {s.nameArabic}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Verse Search Results */}
+          {loading && (
+            <div className="py-10 flex flex-col items-center gap-2 text-sm text-[var(--qm-ink-muted)]">
+              <Loader2 className="w-5 h-5 animate-spin text-[var(--qm-primary)]" />
+              Searching verified Quran texts…
+            </div>
+          )}
+
+          {!loading && searched && matches.length === 0 && (
+            <div className="py-8 text-center text-sm text-[var(--qm-ink-muted)]">
+              No verses matched “{query}”. Try a simpler word, Surah name, or reference like{' '}
+              <span className="font-medium text-[var(--qm-ink)]">2:255</span>.
+            </div>
+          )}
+
+          {!loading && matches.length > 0 && (
+            <div>
+              <h4 className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">
+                Verse Matches ({matches.length})
+              </h4>
+              <div className="space-y-2.5">
+                {matches.map((m) => {
+                  const sMeta = surahs.find((s) => s.id === m.surahId);
+                  const saved = savedSearch.some((x) => x.verseKey === m.verseKey);
+                  return (
+                    <div
+                      key={`${m.verseKey}:${m.edition}`}
+                      className="p-3.5 rounded-xl border border-[var(--qm-border)] hover:bg-[var(--qm-surface-alt)]/60 transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <button
+                          onClick={() => {
+                            openSurah(m.surahId, m.ayahNumber);
+                            setSearchOpen(false);
+                          }}
+                          className="text-xs font-semibold text-[var(--qm-primary)] hover:underline cursor-pointer tabular-nums"
+                        >
+                          {sMeta?.nameSimple || `Surah ${m.surahId}`} · {m.verseKey}
+                        </button>
+                        <div className="flex items-center gap-2 text-[11px] text-[var(--qm-ink-muted)]">
+                          <span>{m.source === 'offline' ? 'Cached' : m.edition}</span>
+                          <button
+                            onClick={() =>
+                              toggleSavedSearch({
+                                verseKey: m.verseKey,
+                                surahId: m.surahId,
+                                ayahNumber: m.ayahNumber,
+                                text: m.text,
+                                edition: m.edition,
+                              })
+                            }
+                            className={`p-1 rounded hover:bg-[var(--qm-surface-alt)] cursor-pointer ${
+                              saved ? 'text-[var(--qm-gold)]' : 'text-[var(--qm-ink-muted)]'
+                            }`}
+                            aria-label="Save search result"
+                          >
+                            <Bookmark className="w-3.5 h-3.5" fill={saved ? 'currentColor' : 'none'} />
+                          </button>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          openSurah(m.surahId, m.ayahNumber);
+                          setSearchOpen(false);
+                        }}
+                        className={`w-full text-sm leading-relaxed text-[var(--qm-ink)] cursor-pointer ${
+                          m.edition.startsWith('quran-')
+                            ? 'arabic-text font-quran-uthmani text-xl text-right'
+                            : m.edition.startsWith('bn')
+                            ? 'text-left font-bengali'
+                            : 'text-left'
+                        }`}
+                      >
+                        {m.text}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* History & Saved Results when query empty */}
+          {!query && !loading && (
+            <div className="space-y-5">
+              {searchHistory.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="text-xs font-medium text-[var(--qm-ink-muted)]">Recent Searches</h4>
+                    <button
+                      onClick={clearSearchHistory}
+                      className="inline-flex items-center gap-1 text-xs text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)] cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" /> Clear
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {searchHistory.map((h) => (
+                      <button
+                        key={`${h.query}-${h.timestamp}`}
+                        onClick={() => runSearch(h.query)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--qm-border)] text-xs text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)] cursor-pointer"
+                      >
+                        <Clock className="w-3 h-3 text-[var(--qm-ink-muted)]" />
+                        {h.query}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {savedSearch.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">
+                    Favorite Search Results ({savedSearch.length})
+                  </h4>
+                  <div className="space-y-2">
+                    {savedSearch.map((s) => (
+                      <button
+                        key={s.verseKey}
+                        onClick={() => {
+                          openSurah(s.surahId, s.ayahNumber);
+                          setSearchOpen(false);
+                        }}
+                        className="w-full p-3 rounded-xl border border-[var(--qm-border)] hover:bg-[var(--qm-surface-alt)] text-left cursor-pointer"
+                      >
+                        <p className="text-xs font-semibold text-[var(--qm-primary)] tabular-nums">
+                          {s.verseKey}
+                        </p>
+                        <p className="text-xs text-[var(--qm-ink-muted)] line-clamp-2 mt-0.5">
+                          {s.text}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="text-xs text-[var(--qm-ink-muted)] pt-2 border-t border-[var(--qm-border)]">
+                Tip: Try <button onClick={() => setQuery('2:255')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">2:255</button>,{' '}
+                <button onClick={() => setQuery('Juz 30')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">Juz 30</button>,{' '}
+                <button onClick={() => runSearch('mercy')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">mercy</button>, or{' '}
+                <button onClick={() => runSearch('রহমত')} className="text-[var(--qm-primary)] hover:underline cursor-pointer font-bengali">রহমত</button>.
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

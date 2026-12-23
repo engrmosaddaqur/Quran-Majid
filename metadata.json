@@ -1,0 +1,6 @@
+{
+  "name": "QURAN MAJID",
+  "description": "Complete digital Al-Quran reading and learning platform with all 114 Surahs, 30 Juz, Uthmani Arabic text, verified Bengali and English translations, word-by-word meanings, Tafsir, audio recitation, bookmarks, prayer times, Qibla compass, and offline caching.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

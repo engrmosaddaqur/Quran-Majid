@@ -1,0 +1,485 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  BookOpen,
+  Heart,
+  Loader2,
+  ScrollText,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { TAFSIR_EDITIONS, getArabicFontClass } from '../lib/catalog';
+import {
+  fetchSurahAyahs,
+  fetchSurahTafsir,
+  fetchSurahWords,
+} from '../lib/quranApi';
+import type { AyahData, AyahWord, TafsirEntry } from '../types/quran';
+import { IslamicDivider } from '../components/Ornaments';
+
+export const LearnView: React.FC = () => {
+  const {
+    surahs,
+    learnTarget,
+    settings,
+    updateSettings,
+    favoriteWords,
+    toggleFavoriteWord,
+    isFavoriteWord,
+    playWordAudio,
+    playAyah,
+    openSurah,
+  } = useApp();
+
+  const [subTab, setSubTab] = useState<'wbw' | 'tafsir' | 'vocab'>(learnTarget.mode || 'wbw');
+  const [surahId, setSurahId] = useState<number>(learnTarget.surahId || 1);
+  const [ayahNum, setAyahNum] = useState<number>(learnTarget.ayahNumber || 1);
+
+  const [ayahs, setAyahs] = useState<AyahData[]>([]);
+  const [wordsByKey, setWordsByKey] = useState<Record<string, AyahWord[]>>({});
+  const [tafsirEntries, setTafsirEntries] = useState<TafsirEntry[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (learnTarget.ts > 0) {
+      setSubTab(learnTarget.mode);
+      setSurahId(learnTarget.surahId);
+      setAyahNum(learnTarget.ayahNumber || 1);
+    }
+  }, [learnTarget.ts, learnTarget.mode, learnTarget.surahId, learnTarget.ayahNumber]);
+
+  const activeSurah = useMemo(() => surahs.find((s) => s.id === surahId), [surahs, surahId]);
+  const activeTafsir = useMemo(
+    () => TAFSIR_EDITIONS.find((e) => e.slug === settings.tafsirSlug) || TAFSIR_EDITIONS[0],
+    [settings.tafsirSlug]
+  );
+
+  // Load verses + word-by-word or Tafsir depending on active tab
+  useEffect(() => {
+    if (subTab === 'vocab') return;
+    let alive = true;
+    setLoading(true);
+    setError(null);
+
+    const load = async () => {
+      try {
+        const ayahList = await fetchSurahAyahs(surahId, settings.bnEditionId, settings.enEditionId);
+        if (!alive) return;
+        setAyahs(ayahList);
+        if (ayahNum > ayahList.length) setAyahNum(1);
+
+        if (subTab === 'wbw') {
+          const wm = await fetchSurahWords(surahId);
+          if (alive) setWordsByKey(wm);
+        } else if (subTab === 'tafsir') {
+          const entries = await fetchSurahTafsir(settings.tafsirSlug, surahId);
+          if (alive) setTafsirEntries(entries);
+        }
+      } catch (e) {
+        if (alive) setError(e instanceof Error ? e.message : 'Unable to load study data.');
+      } finally {
+        if (alive) setLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subTab, surahId, settings.bnEditionId, settings.enEditionId, settings.tafsirSlug]);
+
+  const currentAyah = ayahs.find((a) => a.ayahNumber === ayahNum) || ayahs[0];
+  const currentWords = currentAyah ? (wordsByKey[currentAyah.verseKey] || []).filter((w) => w.charType === 'word') : [];
+  const currentTafsir = tafsirEntries.find((t) => t.ayah === ayahNum);
+  const arabicFontClass = getArabicFontClass(settings.arabicFont);
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Tabs */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium text-[var(--qm-primary)]">Study & Understanding</p>
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5">
+            Word-by-Word & Tafsir
+          </h1>
+          <p className="text-xs text-[var(--qm-ink-muted)] mt-1">
+            Verified Quran.com word meanings & classical scholarly Tafsir — clearly separated from Quran text.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg w-fit">
+          {(
+            [
+              ['wbw', 'Word-by-Word'],
+              ['tafsir', 'Tafsir Study'],
+              ['vocab', `Saved Words (${favoriteWords.length})`],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => setSubTab(id)}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                subTab === id
+                  ? 'bg-[var(--qm-surface)] text-[var(--qm-primary)] shadow-sm'
+                  : 'text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Surah / Ayah Selector (for WBW & Tafsir) */}
+      {subTab !== 'vocab' && (
+        <div className="rounded-xl qm-card p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+          <div className="flex-1">
+            <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
+              Select Surah
+            </label>
+            <select
+              value={surahId}
+              onChange={(e) => {
+                setSurahId(Number(e.target.value));
+                setAyahNum(1);
+              }}
+              className="w-full rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-3 py-2 text-sm text-[var(--qm-ink)]"
+            >
+              {surahs.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.id}. {s.nameSimple} ({s.nameBengali})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="w-full sm:w-32">
+            <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
+              Ayah
+            </label>
+            <select
+              value={ayahNum}
+              onChange={(e) => setAyahNum(Number(e.target.value))}
+              className="w-full rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-3 py-2 text-sm tabular-nums text-[var(--qm-ink)]"
+            >
+              {Array.from({ length: activeSurah?.versesCount || 7 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  Ayah {n}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {subTab === 'tafsir' && (
+            <div className="flex-1">
+              <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
+                Tafsir Edition & Author
+              </label>
+              <select
+                value={settings.tafsirSlug}
+                onChange={(e) => updateSettings({ tafsirSlug: e.target.value })}
+                className="w-full rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-3 py-2 text-sm text-[var(--qm-ink)]"
+              >
+                <optgroup label="Bengali Tafsir (বাংলা)">
+                  {TAFSIR_EDITIONS.filter((t) => t.language === 'bn').map((ed) => (
+                    <option key={ed.slug} value={ed.slug}>
+                      {ed.nameLocal} — {ed.author}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="English Tafsir & Revelation Context">
+                  {TAFSIR_EDITIONS.filter((t) => t.language === 'en').map((ed) => (
+                    <option key={ed.slug} value={ed.slug}>
+                      {ed.name} — {ed.author}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Loading & Error */}
+      {loading && subTab !== 'vocab' && (
+        <div className="py-16 flex flex-col items-center gap-2 text-sm text-[var(--qm-ink-muted)]">
+          <Loader2 className="w-6 h-6 animate-spin text-[var(--qm-primary)]" />
+          Loading verified {subTab === 'wbw' ? 'word-by-word meanings' : 'Tafsir commentary'}…
+        </div>
+      )}
+
+      {error && !loading && subTab !== 'vocab' && (
+        <div className="rounded-xl qm-card p-6 text-center text-sm text-[var(--qm-ink-muted)]">
+          {error}
+        </div>
+      )}
+
+      {/* WORD-BY-WORD TAB */}
+      {subTab === 'wbw' && !loading && !error && currentAyah && (
+        <div className="space-y-6">
+          {/* Full Ayah Context */}
+          <div className="rounded-2xl qm-card p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-[var(--qm-primary)] tabular-nums">
+                {activeSurah?.nameSimple} · {currentAyah.verseKey}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => playAyah(currentAyah.surahId, currentAyah.ayahNumber)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--qm-primary-soft)] text-[var(--qm-primary)] text-xs font-medium cursor-pointer"
+                >
+                  <Volume2 className="w-3.5 h-3.5" /> Play Ayah
+                </button>
+                <button
+                  onClick={() => openSurah(currentAyah.surahId, currentAyah.ayahNumber)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--qm-border)] text-xs text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)] cursor-pointer"
+                >
+                  Reader <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+
+            <p className={`arabic-text ${arabicFontClass} text-3xl text-right leading-[2.3] text-[var(--qm-ink)]`} lang="ar">
+              {currentAyah.textUthmani}
+            </p>
+            <div className="pt-3 border-t border-[var(--qm-border)] grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+              <p className="font-bengali text-[var(--qm-ink)] leading-relaxed">{currentAyah.translationBn}</p>
+              <p className="text-[var(--qm-ink-muted)] leading-relaxed">{currentAyah.translationEn}</p>
+            </div>
+          </div>
+
+          {/* Interactive Word Grid (RTL flow matching Arabic reading order) */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-semibold text-[var(--qm-ink)]">
+                Word-by-Word Breakdown ({currentWords.length} words)
+              </h2>
+              <p className="text-xs text-[var(--qm-ink-muted)]">Tap speaker to hear word · Heart to save</p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3" dir="rtl">
+              {currentWords.map((w) => {
+                const favId = `${currentAyah.verseKey}:${w.position}`;
+                const saved = isFavoriteWord(favId);
+                return (
+                  <div
+                    key={w.id}
+                    className="rounded-xl qm-card p-4 flex flex-col items-center text-center justify-between gap-2 hover:border-[var(--qm-primary)]/45 transition-colors"
+                  >
+                    <div className="w-full flex items-center justify-between" dir="ltr">
+                      <button
+                        onClick={() =>
+                          toggleFavoriteWord({
+                            id: favId,
+                            verseKey: currentAyah.verseKey,
+                            surahId: currentAyah.surahId,
+                            ayahNumber: currentAyah.ayahNumber,
+                            textUthmani: w.textUthmani,
+                            meaningBn: w.meaningBn,
+                            meaningEn: w.meaningEn,
+                            transliteration: w.transliteration,
+                            audioUrl: w.audioUrl,
+                          })
+                        }
+                        className={`p-1 rounded hover:bg-[var(--qm-surface-alt)] cursor-pointer ${
+                          saved ? 'text-[var(--qm-gold)]' : 'text-[var(--qm-ink-muted)]'
+                        }`}
+                        aria-label="Save word"
+                      >
+                        <Heart className="w-3.5 h-3.5" fill={saved ? 'currentColor' : 'none'} />
+                      </button>
+                      {w.audioUrl && (
+                        <button
+                          onClick={() => playWordAudio(w.audioUrl)}
+                          className="p-1 rounded text-[var(--qm-primary)] hover:bg-[var(--qm-primary-soft)] cursor-pointer"
+                          aria-label={`Play pronunciation of ${w.transliteration}`}
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      onClick={() => playWordAudio(w.audioUrl)}
+                      className={`arabic-text ${arabicFontClass} text-3xl text-[var(--qm-ink)] leading-relaxed cursor-pointer hover:text-[var(--qm-primary)] transition-colors`}
+                      lang="ar"
+                    >
+                      {w.textUthmani}
+                    </button>
+
+                    <div className="space-y-0.5" dir="ltr">
+                      {w.transliteration && (
+                        <p className="text-[11px] italic text-[var(--qm-primary)]">{w.transliteration}</p>
+                      )}
+                      {w.meaningBn && (
+                        <p className="font-bengali text-xs font-medium text-[var(--qm-ink)]">
+                          {w.meaningBn}
+                        </p>
+                      )}
+                      {w.meaningEn && (
+                        <p className="text-[11px] text-[var(--qm-ink-muted)]">{w.meaningEn}</p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAFSIR & ISLAMIC STUDY TAB */}
+      {subTab === 'tafsir' && !loading && !error && currentAyah && (
+        <div className="space-y-6">
+          {/* Clearly Distinguished Quranic Verse Panel */}
+          <div className="rounded-2xl qm-card p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2 text-xs text-[var(--qm-ink-muted)]">
+              <span className="font-semibold text-[var(--qm-primary)] tabular-nums">
+                Quran Text · {activeSurah?.nameSimple} ({currentAyah.verseKey})
+              </span>
+              <button
+                onClick={() => openSurah(currentAyah.surahId, currentAyah.ayahNumber)}
+                className="inline-flex items-center gap-1 text-[var(--qm-primary)] hover:underline cursor-pointer"
+              >
+                <BookOpen className="w-3.5 h-3.5" /> Open in Reader
+              </button>
+            </div>
+            <p className={`arabic-text ${arabicFontClass} text-3xl text-right leading-[2.3] text-[var(--qm-ink)]`} lang="ar">
+              {currentAyah.textUthmani}
+            </p>
+            <IslamicDivider />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+              <div>
+                <p className="text-[11px] text-[var(--qm-ink-muted)] mb-1">Bengali Translation</p>
+                <p className="font-bengali text-[var(--qm-ink)] leading-relaxed">
+                  {currentAyah.translationBn}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-[var(--qm-ink-muted)] mb-1">English Translation</p>
+                <p className="text-[var(--qm-ink-muted)] leading-relaxed">
+                  {currentAyah.translationEn}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Scholarly Tafsir Commentary Panel */}
+          <article className="rounded-2xl border border-[var(--qm-border-strong)] bg-[var(--qm-surface-alt)]/55 p-6 sm:p-8 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-[var(--qm-border)]">
+              <div>
+                <p className="text-xs font-medium text-[var(--qm-gold)] inline-flex items-center gap-1.5">
+                  <ScrollText className="w-3.5 h-3.5" />
+                  {activeTafsir.category === 'revelation' ? 'Revelation Context (Asbab al-Nuzul)' : 'Scholarly Tafsir Commentary'}
+                </p>
+                <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)] mt-0.5">
+                  {activeTafsir.language === 'bn' ? activeTafsir.nameLocal : activeTafsir.name}
+                </h2>
+                <p className="text-xs text-[var(--qm-ink-muted)]">
+                  Author / Publisher: {activeTafsir.author} · Source: spa5k/tafsir_api
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={ayahNum <= 1}
+                  onClick={() => setAyahNum((n) => Math.max(1, n - 1))}
+                  className="px-3 py-1.5 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-surface)] text-xs disabled:opacity-40 cursor-pointer"
+                >
+                  Prev Ayah
+                </button>
+                <button
+                  disabled={ayahNum >= (activeSurah?.versesCount || 1)}
+                  onClick={() => setAyahNum((n) => n + 1)}
+                  className="px-3 py-1.5 rounded-lg bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-xs disabled:opacity-40 cursor-pointer"
+                >
+                  Next Ayah
+                </button>
+              </div>
+            </div>
+
+            {currentTafsir ? (
+              <div
+                className={`whitespace-pre-line leading-relaxed max-w-prose text-[var(--qm-ink)] ${
+                  activeTafsir.language === 'bn' ? 'font-bengali text-base' : 'text-[15px]'
+                }`}
+              >
+                {currentTafsir.text}
+              </div>
+            ) : (
+              <p className="text-sm text-[var(--qm-ink-muted)] leading-relaxed">
+                This edition does not contain a separate entry for Ayah {ayahNum} (classical Tafsirs
+                sometimes group commentary on consecutive verses). Check an adjacent Ayah or switch
+                to another Tafsir edition above.
+              </p>
+            )}
+          </article>
+        </div>
+      )}
+
+      {/* SAVED VOCABULARY TAB */}
+      {subTab === 'vocab' && (
+        <div className="space-y-4">
+          {favoriteWords.length === 0 ? (
+            <div className="rounded-2xl qm-card p-10 text-center space-y-2">
+              <p className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
+                No Saved Vocabulary Words Yet
+              </p>
+              <p className="text-sm text-[var(--qm-ink-muted)] max-w-md mx-auto">
+                Open any Surah in Word-by-Word mode and tap the heart icon on any Arabic word to build
+                your personal Quranic vocabulary list.
+              </p>
+              <button
+                onClick={() => setSubTab('wbw')}
+                className="mt-3 px-4 py-2 rounded-lg bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-sm font-medium cursor-pointer"
+              >
+                Explore Word-by-Word
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {favoriteWords.map((w) => (
+                <div key={w.id} className="rounded-xl qm-card p-5 flex items-center justify-between gap-4">
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-[11px] font-semibold text-[var(--qm-primary)] tabular-nums">
+                      {w.verseKey}
+                    </p>
+                    <p className="font-bengali text-sm font-semibold text-[var(--qm-ink)] truncate">
+                      {w.meaningBn}
+                    </p>
+                    <p className="text-xs text-[var(--qm-ink-muted)] truncate">{w.meaningEn}</p>
+                    <p className="text-[11px] italic text-[var(--qm-ink-muted)]">{w.transliteration}</p>
+                  </div>
+                  <div className="flex flex-col items-center gap-2 shrink-0">
+                    <span className={`arabic-text ${arabicFontClass} text-3xl text-[var(--qm-ink)]`} lang="ar">
+                      {w.textUthmani}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {w.audioUrl && (
+                        <button
+                          onClick={() => playWordAudio(w.audioUrl)}
+                          className="p-1.5 rounded-lg bg-[var(--qm-primary-soft)] text-[var(--qm-primary)] cursor-pointer"
+                          aria-label="Listen"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => toggleFavoriteWord(w)}
+                        className="p-1.5 rounded-lg text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] cursor-pointer"
+                        aria-label="Remove word"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

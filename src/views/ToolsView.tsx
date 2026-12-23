@@ -1,0 +1,418 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { CalendarDays, Compass, LocateFixed, MapPin } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { PRESET_CITIES } from '../lib/catalog';
+import {
+  PRAYER_METHODS,
+  calculateDistanceToKaabaKm,
+  calculatePrayerTimes,
+  calculateQiblaBearing,
+  compassDirectionLabel,
+  formatMinutesDelta,
+  getHijriDateFormatted,
+} from '../lib/islamicTools';
+import type { AsrSchool, PrayerCalcMethod } from '../types/quran';
+
+export const ToolsView: React.FC = () => {
+  const { settings, updateSettings, showToast } = useApp();
+  const [locLoading, setLocLoading] = useState(false);
+  const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
+  const [compassActive, setCompassActive] = useState(false);
+
+  const now = useMemo(() => new Date(), []);
+  const hijri = useMemo(() => getHijriDateFormatted(now), [now]);
+
+  const schedule = useMemo(
+    () =>
+      calculatePrayerTimes(
+        now,
+        settings.prayerLocation.lat,
+        settings.prayerLocation.lng,
+        settings.prayerMethod,
+        settings.asrSchool,
+        settings.prayerLocation.timezoneOffsetHours
+      ),
+    [now, settings.prayerLocation, settings.prayerMethod, settings.asrSchool]
+  );
+
+  const qiblaBearing = useMemo(
+    () => calculateQiblaBearing(settings.prayerLocation.lat, settings.prayerLocation.lng),
+    [settings.prayerLocation]
+  );
+  const kaabaKm = useMemo(
+    () => calculateDistanceToKaabaKm(settings.prayerLocation.lat, settings.prayerLocation.lng),
+    [settings.prayerLocation]
+  );
+
+  // Build current Gregorian month paired with Hijri day
+  const calendarDays = useMemo(() => {
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const totalDays = new Date(year, month + 1, 0).getDate();
+    const cells: Array<{ gDay: number; hDay: string; isToday: boolean } | null> = [];
+    for (let i = 0; i < firstDay; i++) cells.push(null);
+    let hFmt: Intl.DateTimeFormat | null = null;
+    try {
+      hFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric' });
+    } catch {
+      hFmt = null;
+    }
+    for (let d = 1; d <= totalDays; d++) {
+      const date = new Date(year, month, d);
+      const hDay = hFmt ? hFmt.format(date) : '';
+      cells.push({ gDay: d, hDay, isToday: d === now.getDate() });
+    }
+    return {
+      monthTitle: now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+      cells,
+    };
+  }, [now]);
+
+  const requestGPS = () => {
+    if (!navigator.geolocation) {
+      showToast('Geolocation is not supported in this browser.');
+      return;
+    }
+    setLocLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        updateSettings({
+          prayerLocation: {
+            name: `GPS (${pos.coords.latitude.toFixed(2)}°, ${pos.coords.longitude.toFixed(2)}°)`,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            timezoneOffsetHours: -new Date().getTimezoneOffset() / 60,
+            source: 'gps',
+          },
+        });
+        setLocLoading(false);
+        showToast('Updated prayer location from GPS');
+      },
+      () => {
+        setLocLoading(false);
+        showToast('Location permission denied — choose a city manually.');
+      },
+      { timeout: 8000 }
+    );
+  };
+
+  useEffect(() => {
+    if (!compassActive) return;
+    const handler = (e: DeviceOrientationEvent) => {
+      const ext = e as DeviceOrientationEvent & { webkitCompassHeading?: number };
+      if (typeof ext.webkitCompassHeading === 'number') {
+        setDeviceHeading(ext.webkitCompassHeading);
+      } else if (typeof e.alpha === 'number') {
+        setDeviceHeading((360 - e.alpha) % 360);
+      }
+    };
+    window.addEventListener('deviceorientation', handler, true);
+    return () => window.removeEventListener('deviceorientation', handler, true);
+  }, [compassActive]);
+
+  const enableCompass = async () => {
+    const devOri = DeviceOrientationEvent as unknown as {
+      requestPermission?: () => Promise<'granted' | 'denied'>;
+    };
+    if (typeof devOri?.requestPermission === 'function') {
+      try {
+        const res = await devOri.requestPermission();
+        if (res !== 'granted') {
+          showToast('Compass sensor permission denied.');
+          return;
+        }
+      } catch {
+        showToast('Compass sensor unavailable.');
+        return;
+      }
+    }
+    setCompassActive(true);
+    showToast('Compass sensor enabled (available on supported mobile devices).');
+  };
+
+  const needleRotation = deviceHeading !== null ? qiblaBearing - deviceHeading : qiblaBearing;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="text-xs font-medium text-[var(--qm-primary)]">Supplementary Islamic Tools</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5">
+          Prayer Times, Qibla & Hijri Calendar
+        </h1>
+        <p className="text-xs text-[var(--qm-ink-muted)] mt-1">
+          Calculated locally on your device. Permissions are requested only when you opt in.
+        </p>
+      </div>
+
+      {/* Location & Calculation Controls */}
+      <section className="rounded-2xl qm-card p-5 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+        <div>
+          <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
+            City / Location
+          </label>
+          <div className="flex gap-2">
+            <select
+              value={settings.prayerLocation.name}
+              onChange={(e) => {
+                const hit = PRESET_CITIES.find((c) => c.name === e.target.value);
+                if (hit) updateSettings({ prayerLocation: hit });
+              }}
+              className="flex-1 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-3 py-2 text-xs text-[var(--qm-ink)]"
+            >
+              {!PRESET_CITIES.some((c) => c.name === settings.prayerLocation.name) && (
+                <option value={settings.prayerLocation.name}>
+                  {settings.prayerLocation.name}
+                </option>
+              )}
+              {PRESET_CITIES.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={requestGPS}
+              disabled={locLoading}
+              className="px-3 py-2 rounded-lg bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              title="Use GPS location"
+            >
+              <LocateFixed className="w-3.5 h-3.5" />
+              {locLoading ? '…' : 'GPS'}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
+            Calculation Method
+          </label>
+          <select
+            value={settings.prayerMethod}
+            onChange={(e) => updateSettings({ prayerMethod: e.target.value as PrayerCalcMethod })}
+            className="w-full rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-3 py-2 text-xs text-[var(--qm-ink)]"
+          >
+            {Object.values(PRAYER_METHODS).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
+            Asr Juristic School
+          </label>
+          <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg">
+            {(
+              [
+                ['hanafi', 'Hanafi'],
+                ['shafi', 'Shafi / Standard'],
+              ] as Array<[AsrSchool, string]>
+            ).map(([val, lbl]) => (
+              <button
+                key={val}
+                onClick={() => updateSettings({ asrSchool: val })}
+                className={`flex-1 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+                  settings.asrSchool === val
+                    ? 'bg-[var(--qm-surface)] text-[var(--qm-primary)] shadow-sm'
+                    : 'text-[var(--qm-ink-muted)]'
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* Prayer Times Card */}
+        <section className="lg:col-span-6 rounded-2xl qm-card p-6 flex flex-col justify-between space-y-5">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
+                Daily Prayer Schedule
+              </h2>
+              <span className="text-xs font-medium text-[var(--qm-gold)] tabular-nums">
+                {schedule.nextPrayer.name} in {formatMinutesDelta(schedule.nextPrayer.inMinutes)}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--qm-ink-muted)] inline-flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
+              {settings.prayerLocation.name} · {schedule.dateLabel}
+            </p>
+          </div>
+
+          <div className="divide-y divide-[var(--qm-border)] border-y border-[var(--qm-border)]">
+            {[
+              ['Fajr', schedule.fajr, 'Dawn'],
+              ['Sunrise', schedule.sunrise, 'Shuruq'],
+              ['Dhuhr', schedule.dhuhr, 'Noon'],
+              ['Asr', schedule.asr, settings.asrSchool === 'hanafi' ? 'Afternoon (Hanafi)' : 'Afternoon'],
+              ['Maghrib', schedule.maghrib, 'Sunset'],
+              ['Isha', schedule.isha, 'Night'],
+            ].map(([name, time, desc]) => {
+              const isNext = schedule.nextPrayer.name === name;
+              return (
+                <div
+                  key={name}
+                  className={`py-3 px-2 flex items-center justify-between ${
+                    isNext ? 'bg-[var(--qm-primary-soft)] rounded-lg my-0.5' : ''
+                  }`}
+                >
+                  <div>
+                    <p className={`text-sm font-semibold ${isNext ? 'text-[var(--qm-primary)]' : 'text-[var(--qm-ink)]'}`}>
+                      {name} {isNext ? '· Next' : ''}
+                    </p>
+                    <p className="text-[11px] text-[var(--qm-ink-muted)]">{desc}</p>
+                  </div>
+                  <span className={`text-base font-semibold tabular-nums ${isNext ? 'text-[var(--qm-primary)]' : 'text-[var(--qm-ink)]'}`}>
+                    {time}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="text-[11px] text-[var(--qm-ink-muted)] leading-relaxed">
+            <strong>Method note:</strong> {PRAYER_METHODS[settings.prayerMethod].description}. Local
+            mosque timetables may apply slight precautionary minutes (*ihtiyat*).
+          </p>
+        </section>
+
+        {/* Interactive Qibla Compass */}
+        <section className="lg:col-span-6 rounded-2xl qm-card p-6 flex flex-col items-center justify-between text-center space-y-4">
+          <div className="w-full flex items-center justify-between">
+            <div className="text-left">
+              <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
+                Qibla Compass
+              </h2>
+              <p className="text-xs text-[var(--qm-ink-muted)] tabular-nums">
+                {qiblaBearing.toFixed(1)}° {compassDirectionLabel(qiblaBearing)} from True North ·{' '}
+                {kaabaKm.toLocaleString()} km
+              </p>
+            </div>
+            <button
+              onClick={enableCompass}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium hover:bg-[var(--qm-surface-alt)] cursor-pointer"
+            >
+              <Compass className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
+              {compassActive ? 'Sensor On' : 'Live Sensor'}
+            </button>
+          </div>
+
+          {/* Crisp SVG Compass Rose */}
+          <div className="relative w-56 h-56 sm:w-64 sm:h-64 my-2">
+            <svg viewBox="0 0 240 240" className="w-full h-full">
+              <circle
+                cx="120"
+                cy="120"
+                r="108"
+                fill="var(--qm-surface-alt)"
+                stroke="var(--qm-border-strong)"
+                strokeWidth="1.5"
+              />
+              <circle
+                cx="120"
+                cy="120"
+                r="86"
+                fill="var(--qm-surface)"
+                stroke="var(--qm-gold)"
+                strokeOpacity="0.45"
+                strokeWidth="1"
+              />
+              {/* Cardinal ticks */}
+              {Array.from({ length: 12 }, (_, i) => {
+                const ang = (i * 30 * Math.PI) / 180;
+                const r1 = i % 3 === 0 ? 92 : 98;
+                const r2 = 106;
+                return (
+                  <line
+                    key={i}
+                    x1={120 + r1 * Math.sin(ang)}
+                    y1={120 - r1 * Math.cos(ang)}
+                    x2={120 + r2 * Math.sin(ang)}
+                    y2={120 - r2 * Math.cos(ang)}
+                    stroke="var(--qm-ink-muted)"
+                    strokeWidth={i % 3 === 0 ? 2 : 1}
+                  />
+                );
+              })}
+              <text x="120" y="29" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--qm-primary)">N</text>
+              <text x="214" y="125" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--qm-ink-muted)">E</text>
+              <text x="120" y="220" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--qm-ink-muted)">S</text>
+              <text x="26" y="125" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--qm-ink-muted)">W</text>
+
+              {/* Qibla Needle */}
+              <g
+                transform={`rotate(${needleRotation} 120 120)`}
+                style={{ transition: 'transform 300ms ease-out' }}
+              >
+                <polygon points="120,38 128,120 112,120" fill="var(--qm-primary)" />
+                <polygon points="120,185 126,120 114,120" fill="var(--qm-ink-muted)" opacity="0.35" />
+                <rect x="112" y="34" width="16" height="16" rx="2" fill="var(--qm-gold)" />
+                <circle cx="120" cy="120" r="8" fill="var(--qm-surface)" stroke="var(--qm-primary)" strokeWidth="2.5" />
+              </g>
+            </svg>
+          </div>
+
+          <p className="text-[11px] text-[var(--qm-ink-muted)] leading-relaxed max-w-sm">
+            {deviceHeading !== null
+              ? `Live heading: ${Math.round(deviceHeading)}°. Align the gold Kaaba marker straight ahead.`
+              : 'On desktop browsers without a magnetometer, the needle shows the exact bearing clockwise from True North toward Al-Masjid al-Haram (21.4225° N, 39.8262° E).'}
+          </p>
+        </section>
+      </div>
+
+      {/* Hijri Calendar Grid */}
+      <section className="rounded-2xl qm-card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)] inline-flex items-center gap-2">
+              <CalendarDays className="w-5 h-5 text-[var(--qm-primary)]" />
+              {calendarDays.monthTitle}
+            </h2>
+            <p className="text-xs text-[var(--qm-ink-muted)] mt-0.5">
+              Corresponding Hijri date today: <strong className="text-[var(--qm-ink)]">{hijri.formatted}</strong> (Umm al-Qura)
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium text-[var(--qm-ink-muted)]">
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+            <div key={d} className="py-1">
+              {d}
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-1.5">
+          {calendarDays.cells.map((cell, i) =>
+            cell ? (
+              <div
+                key={i}
+                className={`rounded-lg py-2 px-1 text-center border tabular-nums ${
+                  cell.isToday
+                    ? 'border-[var(--qm-primary)] bg-[var(--qm-primary)] text-[var(--qm-primary-ink)]'
+                    : 'border-[var(--qm-border)] bg-[var(--qm-bg)]/60 text-[var(--qm-ink)]'
+                }`}
+              >
+                <p className="text-xs font-semibold leading-none">{cell.gDay}</p>
+                <p
+                  className={`text-[10px] mt-1 leading-none ${
+                    cell.isToday ? 'opacity-90' : 'text-[var(--qm-gold)]'
+                  }`}
+                >
+                  {cell.hDay}
+                </p>
+              </div>
+            ) : (
+              <div key={i} />
+            )
+          )}
+        </div>
+      </section>
+    </div>
+  );
+};

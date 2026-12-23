@@ -1,0 +1,213 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --qm-bg: #f8f6f1;
+  --qm-surface: #ffffff;
+  --qm-surface-alt: #f1eee7;
+  --qm-ink: #1a1e1c;
+  --qm-ink-muted: #5a635e;
+  --qm-border: rgba(26, 30, 28, 0.1);
+  --qm-border-strong: rgba(26, 30, 28, 0.18);
+  --qm-primary: #0b5d47;
+  --qm-primary-hover: #084837;
+  --qm-primary-soft: rgba(11, 93, 71, 0.08);
+  --qm-primary-ink: #ffffff;
+  --qm-gold: #a88332;
+  --qm-gold-soft: rgba(168, 131, 50, 0.12);
+  --qm-teal: #1d6f74;
+  --qm-hl-emerald: rgba(11, 93, 71, 0.1);
+  --qm-hl-gold: rgba(180, 139, 46, 0.14);
+  --qm-hl-teal: rgba(29, 111, 116, 0.12);
+  --qm-shadow: 0 1px 2px rgba(20, 28, 24, 0.04), 0 6px 20px rgba(20, 28, 24, 0.04);
+}
+
+.dark {
+  --qm-bg: #0f1412;
+  --qm-surface: #171f1c;
+  --qm-surface-alt: #1e2824;
+  --qm-ink: #eceae3;
+  --qm-ink-muted: #9aa6a0;
+  --qm-border: rgba(236, 234, 227, 0.1);
+  --qm-border-strong: rgba(236, 234, 227, 0.2);
+  --qm-primary: #2fa884;
+  --qm-primary-hover: #3dc099;
+  --qm-primary-soft: rgba(47, 168, 132, 0.14);
+  --qm-primary-ink: #081511;
+  --qm-gold: #d2ae5a;
+  --qm-gold-soft: rgba(210, 174, 90, 0.14);
+  --qm-teal: #5cb3b8;
+  --qm-hl-emerald: rgba(47, 168, 132, 0.16);
+  --qm-hl-gold: rgba(210, 174, 90, 0.18);
+  --qm-hl-teal: rgba(92, 179, 184, 0.16);
+  --qm-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="sepia"] {
+  --qm-bg: #f3e8d4;
+  --qm-surface: #fbf3e4;
+  --qm-surface-alt: #eaddc5;
+  --qm-ink: #2c2116;
+  --qm-ink-muted: #6c5944;
+  --qm-border: rgba(44, 33, 22, 0.13);
+  --qm-border-strong: rgba(44, 33, 22, 0.24);
+  --qm-primary: #14533f;
+  --qm-primary-hover: #0e3d2e;
+  --qm-primary-soft: rgba(20, 83, 63, 0.09);
+  --qm-primary-ink: #fbf3e4;
+  --qm-gold: #9a7022;
+  --qm-gold-soft: rgba(154, 112, 34, 0.14);
+  --qm-teal: #235c60;
+  --qm-hl-emerald: rgba(20, 83, 63, 0.12);
+  --qm-hl-gold: rgba(154, 112, 34, 0.18);
+  --qm-hl-teal: rgba(35, 92, 96, 0.14);
+  --qm-shadow: 0 1px 2px rgba(44, 33, 22, 0.06), 0 6px 20px rgba(44, 33, 22, 0.06);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--qm-bg);
+    color: var(--qm-ink);
+    font-family: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .dark body {
+    letter-spacing: 0.01em;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    &:focus-visible {
+      outline: 2px solid var(--qm-primary);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.font-display {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.font-bengali {
+  font-family: "Noto Sans Bengali", "Plus Jakarta Sans", sans-serif;
+}
+
+.font-quran-uthmani {
+  font-family: "Amiri Quran", "Amiri", serif;
+}
+
+.font-quran-amiri {
+  font-family: "Amiri", "Amiri Quran", serif;
+}
+
+.font-quran-scheherazade {
+  font-family: "Scheherazade New", "Amiri", serif;
+}
+
+.arabic-text {
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+}
+
+.mushaf-prose {
+  direction: rtl;
+  text-align: justify;
+  text-align-last: center;
+  word-spacing: 0.06em;
+}
+
+.qm-card {
+  background-color: var(--qm-surface);
+  border: 1px solid var(--qm-border);
+  box-shadow: var(--qm-shadow);
+}
+
+.qm-surface-alt {
+  background-color: var(--qm-surface-alt);
+}
+
+.qm-divider {
+  border-color: var(--qm-border);
+}
+
+.qm-pattern-bg {
+  background-image: url("data:image/svg+xml,%3Csvg width='72' height='72' viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23a88332' stroke-opacity='0.14' stroke-width='0.8'%3E%3Cpath d='M36 4 L44 20 L60 12 L52 28 L68 36 L52 44 L60 60 L44 52 L36 68 L28 52 L12 60 L20 44 L4 36 L20 28 L12 12 L28 20 Z'/%3E%3Ccircle cx='36' cy='36' r='10'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.dark .qm-pattern-bg {
+  background-image: url("data:image/svg+xml,%3Csvg width='72' height='72' viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23d2ae5a' stroke-opacity='0.11' stroke-width='0.8'%3E%3Cpath d='M36 4 L44 20 L60 12 L52 28 L68 36 L52 44 L60 60 L44 52 L36 68 L28 52 L12 60 L20 44 L4 36 L20 28 L12 12 L28 20 Z'/%3E%3Ccircle cx='36' cy='36' r='10'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.qm-pattern-subtle {
+  background-image: url("data:image/svg+xml,%3Csvg width='64' height='64' viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%230b5d47' stroke-opacity='0.045' stroke-width='0.7'%3E%3Crect x='16' y='16' width='32' height='32'/%3E%3Crect x='16' y='16' width='32' height='32' transform='rotate(45 32 32)'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.dark .qm-pattern-subtle {
+  background-image: url("data:image/svg+xml,%3Csvg width='64' height='64' viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%232fa884' stroke-opacity='0.06' stroke-width='0.7'%3E%3Crect x='16' y='16' width='32' height='32'/%3E%3Crect x='16' y='16' width='32' height='32' transform='rotate(45 32 32)'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Custom sleek range input for audio scrubber and font sliders */
+input[type="range"].qm-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].qm-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--qm-border-strong);
+}
+
+input[type="range"].qm-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -6px;
+  height: 16px;
+  width: 16px;
+  border-radius: 999px;
+  background: var(--qm-primary);
+  border: 2px solid var(--qm-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Respect safe area insets for installed mobile PWAs */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Clean custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--qm-border-strong);
+  border-radius: 999px;
+}
