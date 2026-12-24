@@ -47,6 +47,7 @@ function configureBuildGradle() {
   }
   let gradle = fs.readFileSync(gradlePath, 'utf8');
 
+  gradle = gradle.replace(/namespace\s*=\s*"[^"]*"/, `namespace = "${APP_ID}"`);
   gradle = gradle.replace(/applicationId\s+"[^"]*"/, `applicationId "${APP_ID}"`);
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${VERSION_CODE}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${VERSION_NAME}"`);
@@ -59,12 +60,13 @@ function configureBuildGradle() {
   // Inject env-var-driven release signing block (idempotent)
   const signingMarker = '// QURAN_MAJID_RELEASE_SIGNING';
   if (!gradle.includes(signingMarker)) {
-    const signingBlock = `    ${signingMarker}
+    const signingBlock = `${signingMarker}
+    def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    def hasReleaseSigning = releaseKeystorePath != null && !releaseKeystorePath.isEmpty() && file(releaseKeystorePath).exists()
     signingConfigs {
         release {
-            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
-            if (ksPath && file(ksPath).exists()) {
-                storeFile file(ksPath)
+            if (hasReleaseSigning) {
+                storeFile file(releaseKeystorePath)
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword System.getenv("ANDROID_KEY_PASSWORD")
@@ -80,10 +82,9 @@ function configureBuildGradle() {
 
     gradle = gradle.replace(
       /buildTypes\s*\{\s*release\s*\{/,
-      `${signingBlock.trimStart()}
+      `${signingBlock}
         release {
-            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
-            if (ksPath && file(ksPath).exists()) {
+            if (hasReleaseSigning) {
                 signingConfig signingConfigs.release
             }`
     );
@@ -167,6 +168,14 @@ function configureResources() {
     strings = strings.replace(
       /<string name="title_activity_main">.*?<\/string>/,
       `<string name="title_activity_main">${APP_NAME}</string>`
+    );
+    strings = strings.replace(
+      /<string name="package_name">.*?<\/string>/,
+      `<string name="package_name">${APP_ID}</string>`
+    );
+    strings = strings.replace(
+      /<string name="custom_url_scheme">.*?<\/string>/,
+      `<string name="custom_url_scheme">${APP_ID}</string>`
     );
     fs.writeFileSync(stringsPath, strings, 'utf8');
   }

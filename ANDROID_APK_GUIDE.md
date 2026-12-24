@@ -1,6 +1,6 @@
 # Android APK Automation Guide — QURAN MAJID
 
-This repository uses **Capacitor 9** and **GitHub Actions** (`.github/workflows/build-apk.yml`) to automatically build installable Android `.apk` files from the Vite web app.
+This repository uses **Capacitor 9** (requires **Node.js 24+** and **JDK 21**) and **GitHub Actions** (`.github/workflows/build-apk.yml`) to automatically build installable Android `.apk` files from the Vite web app.
 
 ## 1. Quick Start (Debug APK — zero setup)
 

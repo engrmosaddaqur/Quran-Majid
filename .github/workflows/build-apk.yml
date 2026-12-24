@@ -41,7 +41,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: '22'
+  NODE_VERSION: '24'
   JAVA_VERSION: '21'
   APP_NAME: 'QURAN MAJID'
   APP_ID: 'com.mosaddaq.quranmajid'
@@ -139,21 +139,23 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install Android SDK Platform ${{ env.ANDROID_COMPILE_SDK }} & Build Tools
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
+          set +e
+          yes | sdkmanager --licenses > /dev/null 2>&1
           BUILD_TOOLS=$(sdkmanager --list 2>/dev/null | grep -oE "build-tools;${ANDROID_COMPILE_SDK}\.[0-9]+\.[0-9]+" | sort -V | tail -n 1)
+          set -e
           if [ -z "$BUILD_TOOLS" ]; then
             BUILD_TOOLS="build-tools;${ANDROID_COMPILE_SDK}.0.0"
           fi
-          echo "Installing platforms;android-${ANDROID_COMPILE_SDK} and ${BUILD_TOOLS}"
+          echo "Installing platform-tools, platforms;android-${ANDROID_COMPILE_SDK}, and ${BUILD_TOOLS}"
           sdkmanager "platform-tools" "platforms;android-${ANDROID_COMPILE_SDK}" "${BUILD_TOOLS}" || \
             sdkmanager "platform-tools" "platforms;android-${ANDROID_COMPILE_SDK}"
 
       - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Install dependencies
         run: |
@@ -174,11 +176,12 @@ jobs:
           APP_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
           APP_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
         run: |
+          node -v
           if [ ! -d "android" ]; then
             npx cap add android
           fi
           npx cap sync android
-          python3 -m pip install --quiet pillow || true
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || true
           node scripts/configure-android.mjs
           chmod +x android/gradlew
 
@@ -190,6 +193,11 @@ jobs:
         working-directory: android
         run: |
           ./gradlew assembleDebug --no-daemon --stacktrace
+          if [ ! -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            echo "::error::Expected Debug APK not found at app/build/outputs/apk/debug/app-debug.apk"
+            find app/build/outputs -maxdepth 4 -type f || true
+            exit 1
+          fi
           cp app/build/outputs/apk/debug/app-debug.apk \
             "../release-apks/quran-majid-v${{ steps.meta.outputs.version_name }}+${{ steps.meta.outputs.version_code }}-debug.apk"
 
@@ -233,13 +241,14 @@ jobs:
             echo "::warning::Release signing secrets not configured — produced unsigned release APK."
           else
             echo "::error::No release APK output found."
+            find app/build/outputs -maxdepth 4 -type f || true
             exit 1
           fi
 
       - name: Verify signed Release APK
         if: (steps.meta.outputs.build_type == 'release' || steps.meta.outputs.build_type == 'both') && steps.signing.outputs.has_signing == 'true'
         run: |
-          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
           APK="release-apks/quran-majid-v${{ steps.meta.outputs.version_name }}+${{ steps.meta.outputs.version_code }}-release.apk"
           if [ -n "$APKSIGNER" ] && [ -f "$APK" ]; then
             "$APKSIGNER" verify --verbose "$APK"
@@ -259,6 +268,7 @@ jobs:
             echo ""
             echo "- **Version:** \`${{ steps.meta.outputs.version_name }}\` (versionCode \`${{ steps.meta.outputs.version_code }}\`)"
             echo "- **Application ID:** \`${{ env.APP_ID }}\`"
+            echo "- **Node / Java / SDK:** Node \`${{ env.NODE_VERSION }}\` · JDK \`${{ env.JAVA_VERSION }}\` · compileSdk \`${{ env.ANDROID_COMPILE_SDK }}\`"
             echo "- **Release Signing:** \`${{ steps.signing.outputs.has_signing }}\`"
             echo ""
             echo "| File | Size | SHA-256 |"
