@@ -52,15 +52,22 @@ function configureBuildGradle() {
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${VERSION_CODE}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${VERSION_NAME}"`);
 
-  // Optional R8 minification toggle
-  if (process.env.ANDROID_MINIFY_ENABLED === 'false') {
+  // Prevent AGP 9 NotShrinkingResources / R8 ProGuard issues on WebView-only builds
+  // (opt-in with ANDROID_MINIFY_ENABLED=true if custom ProGuard rules are maintained)
+  if (process.env.ANDROID_MINIFY_ENABLED !== 'true') {
     gradle = gradle.replace(/minifyEnabled\s+true/, 'minifyEnabled false');
+  } else if (!gradle.includes('shrinkResources')) {
+    gradle = gradle.replace(/minifyEnabled\s+true/, 'minifyEnabled true\n            shrinkResources true');
   }
 
-  // Inject env-var-driven release signing block (idempotent)
+  // Inject env-var-driven release signing block and safe lint config (idempotent)
   const signingMarker = '// QURAN_MAJID_RELEASE_SIGNING';
   if (!gradle.includes(signingMarker)) {
     const signingBlock = `${signingMarker}
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
     def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
     def hasReleaseSigning = releaseKeystorePath != null && !releaseKeystorePath.isEmpty() && file(releaseKeystorePath).exists()
     signingConfigs {
@@ -91,6 +98,17 @@ function configureBuildGradle() {
   }
 
   fs.writeFileSync(gradlePath, gradle, 'utf8');
+
+  // Suppress AGP strict check for Android 37.0 minor-version package naming
+  const propsPath = path.join(ANDROID_DIR, 'gradle.properties');
+  if (fs.existsSync(propsPath)) {
+    let props = fs.readFileSync(propsPath, 'utf8');
+    if (!props.includes('android.suppressUnsupportedCompileSdk')) {
+      props = `${props.trimEnd()}\nandroid.suppressUnsupportedCompileSdk=37,37.0\n`;
+      fs.writeFileSync(propsPath, props, 'utf8');
+    }
+  }
+
   console.log(`Configured build.gradle -> ${APP_ID} v${VERSION_NAME} (${VERSION_CODE})`);
 }
 

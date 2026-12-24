@@ -63,9 +63,9 @@ jobs:
       - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
+            npm ci --no-audit --no-fund --legacy-peer-deps
           else
-            npm install --no-audit --no-fund
+            npm install --no-audit --no-fund --legacy-peer-deps
           fi
 
       - name: Run TypeScript check
@@ -86,7 +86,7 @@ jobs:
     needs: verify
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     outputs:
       version_name: ${{ steps.meta.outputs.version_name }}
       version_code: ${{ steps.meta.outputs.version_code }}
@@ -143,26 +143,49 @@ jobs:
 
       - name: Install Android SDK Platform ${{ env.ANDROID_COMPILE_SDK }} & Build Tools
         run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "Using Android SDK at: ${SDK_DIR}"
+
           set +e
           yes | sdkmanager --licenses > /dev/null 2>&1
-          BUILD_TOOLS=$(sdkmanager --list 2>/dev/null | grep -oE "build-tools;${ANDROID_COMPILE_SDK}\.[0-9]+\.[0-9]+" | sort -V | tail -n 1)
+          PLATFORM_PKG=$(sdkmanager --list 2>/dev/null | grep -oE "platforms;android-${ANDROID_COMPILE_SDK}(\.[0-9]+)?" | sort -V | tail -n 1)
+          BUILD_TOOLS_PKG=$(sdkmanager --list 2>/dev/null | grep -oE "build-tools;${ANDROID_COMPILE_SDK}\.[0-9]+\.[0-9]+" | sort -V | tail -n 1)
           set -e
-          if [ -z "$BUILD_TOOLS" ]; then
-            BUILD_TOOLS="build-tools;${ANDROID_COMPILE_SDK}.0.0"
+
+          if [ -z "$PLATFORM_PKG" ]; then
+            PLATFORM_PKG="platforms;android-${ANDROID_COMPILE_SDK}.0"
           fi
-          echo "Installing platform-tools, platforms;android-${ANDROID_COMPILE_SDK}, and ${BUILD_TOOLS}"
-          sdkmanager "platform-tools" "platforms;android-${ANDROID_COMPILE_SDK}" "${BUILD_TOOLS}" || \
-            sdkmanager "platform-tools" "platforms;android-${ANDROID_COMPILE_SDK}"
+          if [ -z "$BUILD_TOOLS_PKG" ]; then
+            BUILD_TOOLS_PKG="build-tools;${ANDROID_COMPILE_SDK}.0.0"
+          fi
+
+          echo "Installing platform-tools, ${PLATFORM_PKG}, and ${BUILD_TOOLS_PKG}"
+          sdkmanager --install "platform-tools" "${PLATFORM_PKG}" "${BUILD_TOOLS_PKG}" || \
+            sdkmanager --install "platform-tools" "platforms;android-${ANDROID_COMPILE_SDK}.0" || \
+            sdkmanager --install "platform-tools" "platforms;android-${ANDROID_COMPILE_SDK}"
+
+          # Workaround for Android API 37 minor-version folder naming mismatch (android-37.0 vs android-37)
+          if [ -d "${SDK_DIR}/platforms/android-${ANDROID_COMPILE_SDK}.0" ] && [ ! -e "${SDK_DIR}/platforms/android-${ANDROID_COMPILE_SDK}" ]; then
+            echo "Creating symlink android-${ANDROID_COMPILE_SDK} -> android-${ANDROID_COMPILE_SDK}.0"
+            ln -s "android-${ANDROID_COMPILE_SDK}.0" "${SDK_DIR}/platforms/android-${ANDROID_COMPILE_SDK}"
+          fi
+
+          echo "Installed platforms:"
+          ls -la "${SDK_DIR}/platforms" || true
+          echo "Installed build-tools:"
+          ls -la "${SDK_DIR}/build-tools" || true
 
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
+            npm ci --no-audit --no-fund --legacy-peer-deps
           else
-            npm install --no-audit --no-fund
+            npm install --no-audit --no-fund --legacy-peer-deps
           fi
 
       - name: Download web dist artifact
@@ -173,10 +196,12 @@ jobs:
 
       - name: Generate & configure Capacitor Android project
         env:
+          CI: 'true'
           APP_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
           APP_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
         run: |
           node -v
+          java -version
           if [ ! -d "android" ]; then
             npx cap add android
           fi
@@ -248,7 +273,8 @@ jobs:
       - name: Verify signed Release APK
         if: (steps.meta.outputs.build_type == 'release' || steps.meta.outputs.build_type == 'both') && steps.signing.outputs.has_signing == 'true'
         run: |
-          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER=$(find "${SDK_DIR}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
           APK="release-apks/quran-majid-v${{ steps.meta.outputs.version_name }}+${{ steps.meta.outputs.version_code }}-release.apk"
           if [ -n "$APKSIGNER" ] && [ -f "$APK" ]; then
             "$APKSIGNER" verify --verbose "$APK"
