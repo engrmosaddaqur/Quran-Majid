@@ -276,9 +276,46 @@ export const ToolsView: React.FC = () => {
             })}
           </div>
 
+          {(() => {
+            const parseMin = (str: string) => {
+              const m = str.match(/(\d{1,2}):(\d{2})/);
+              if (!m) return 0;
+              let h = Number(m[1]);
+              const min = Number(m[2]);
+              if (/pm/i.test(str) && h !== 12) h += 12;
+              if (/am/i.test(str) && h === 12) h = 0;
+              return h * 60 + min;
+            };
+            const fajrMin = parseMin(schedule.fajr);
+            const ishaMin = parseMin(schedule.isha);
+            const curMin = now.getHours() * 60 + now.getMinutes();
+            const span = Math.max(1, ishaMin - fajrMin);
+            const pct = Math.max(0, Math.min(100, ((curMin - fajrMin) / span) * 100));
+            return (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-[var(--qm-ink-muted)] tabular-nums">
+                  <span>Fajr ({schedule.fajr})</span>
+                  <span className="font-medium text-[var(--qm-primary)]">
+                    {Math.round(pct)}% of prayer day
+                  </span>
+                  <span>Isha ({schedule.isha})</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-[var(--qm-surface-alt)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{
+                      width: `${pct}%`,
+                      background: 'linear-gradient(90deg, var(--qm-primary), var(--qm-gold))',
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
+
           <p className="text-[11px] text-[var(--qm-ink-muted)] leading-relaxed">
             <strong>Method note:</strong> {PRAYER_METHODS[settings.prayerMethod].description}. Local
-            mosque timetables may apply slight precautionary minutes (*ihtiyat*).
+            mosque timetables may apply slight precautionary minutes (<em>ihtiyat</em>).
           </p>
         </section>
 
@@ -303,57 +340,121 @@ export const ToolsView: React.FC = () => {
             </button>
           </div>
 
-          {/* Crisp SVG Compass Rose */}
-          <div className="relative w-56 h-56 sm:w-64 sm:h-64 my-2">
-            <svg viewBox="0 0 240 240" className="w-full h-full">
+          {/* Heirloom Brass & Emerald Astrolabe Qibla Compass */}
+          <div className="relative w-64 h-64 sm:w-72 sm:h-72 my-2">
+            <svg viewBox="0 0 260 260" className="w-full h-full">
+              <defs>
+                <radialGradient id="qm-dial-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="var(--qm-surface)" />
+                  <stop offset="78%" stopColor="var(--qm-surface)" />
+                  <stop offset="100%" stopColor="var(--qm-surface-alt)" />
+                </radialGradient>
+                <filter id="qm-needle-shadow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#09382c" floodOpacity="0.25" />
+                </filter>
+              </defs>
+
+              {/* Outer brass bezel */}
               <circle
-                cx="120"
-                cy="120"
-                r="108"
+                cx="130"
+                cy="130"
+                r="122"
                 fill="var(--qm-surface-alt)"
-                stroke="var(--qm-border-strong)"
+                stroke="var(--qm-gold-line)"
                 strokeWidth="1.5"
               />
               <circle
-                cx="120"
-                cy="120"
-                r="86"
-                fill="var(--qm-surface)"
-                stroke="var(--qm-gold)"
-                strokeOpacity="0.45"
+                cx="130"
+                cy="130"
+                r="116"
+                fill="url(#qm-dial-glow)"
+                stroke="var(--qm-border-strong)"
                 strokeWidth="1"
               />
-              {/* Cardinal ticks */}
-              {Array.from({ length: 12 }, (_, i) => {
-                const ang = (i * 30 * Math.PI) / 180;
-                const r1 = i % 3 === 0 ? 92 : 98;
-                const r2 = 106;
+
+              {/* Fine engraved degree ticks (every 5° / 15° / 30°) */}
+              {Array.from({ length: 72 }, (_, i) => {
+                const deg = i * 5;
+                const ang = (deg * Math.PI) / 180;
+                const isMajor = deg % 30 === 0;
+                const isMid = deg % 15 === 0 && !isMajor;
+                const rOuter = 114;
+                const rInner = isMajor ? 102 : isMid ? 106 : 109.5;
                 return (
                   <line
-                    key={i}
-                    x1={120 + r1 * Math.sin(ang)}
-                    y1={120 - r1 * Math.cos(ang)}
-                    x2={120 + r2 * Math.sin(ang)}
-                    y2={120 - r2 * Math.cos(ang)}
-                    stroke="var(--qm-ink-muted)"
-                    strokeWidth={i % 3 === 0 ? 2 : 1}
+                    key={deg}
+                    x1={130 + rInner * Math.sin(ang)}
+                    y1={130 - rInner * Math.cos(ang)}
+                    x2={130 + rOuter * Math.sin(ang)}
+                    y2={130 - rOuter * Math.cos(ang)}
+                    stroke={isMajor ? 'var(--qm-gold)' : 'var(--qm-ink-muted)'}
+                    strokeOpacity={isMajor ? 0.9 : isMid ? 0.6 : 0.35}
+                    strokeWidth={isMajor ? 1.8 : isMid ? 1.2 : 0.7}
                   />
                 );
               })}
-              <text x="120" y="29" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--qm-primary)">N</text>
-              <text x="214" y="125" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--qm-ink-muted)">E</text>
-              <text x="120" y="220" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--qm-ink-muted)">S</text>
-              <text x="26" y="125" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--qm-ink-muted)">W</text>
 
-              {/* Qibla Needle */}
+              {/* Concentric emerald & gold astrolabe rings */}
+              <circle
+                cx="130"
+                cy="130"
+                r="86"
+                fill="none"
+                stroke="var(--qm-gold)"
+                strokeOpacity="0.45"
+                strokeWidth="0.9"
+              />
+              <circle
+                cx="130"
+                cy="130"
+                r="62"
+                fill="none"
+                stroke="var(--qm-primary)"
+                strokeOpacity="0.16"
+                strokeWidth="0.8"
+                strokeDasharray="3 4"
+              />
+              {/* Subtle geometric 8-point inner star */}
+              <g opacity="0.14" stroke="var(--qm-primary)" strokeWidth="0.9" fill="none">
+                <rect x="92" y="92" width="76" height="76" />
+                <rect x="92" y="92" width="76" height="76" transform="rotate(45 130 130)" />
+              </g>
+
+              {/* Crosshairs */}
+              <line x1="130" y1="48" x2="130" y2="212" stroke="var(--qm-border-strong)" strokeOpacity="0.4" strokeWidth="0.7" />
+              <line x1="48" y1="130" x2="212" y2="130" stroke="var(--qm-border-strong)" strokeOpacity="0.4" strokeWidth="0.7" />
+
+              {/* Cardinal Labels */}
+              <text x="130" y="38" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--qm-primary)">N</text>
+              <text x="225" y="135" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--qm-ink-muted)">E</text>
+              <text x="130" y="230" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--qm-ink-muted)">S</text>
+              <text x="35" y="135" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--qm-ink-muted)">W</text>
+
+              {/* Intercardinal Labels */}
+              <text x="193" y="69" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="var(--qm-ink-muted)" opacity="0.75">NE</text>
+              <text x="193" y="196" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="var(--qm-ink-muted)" opacity="0.75">SE</text>
+              <text x="67" y="196" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="var(--qm-ink-muted)" opacity="0.75">SW</text>
+              <text x="67" y="69" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="var(--qm-ink-muted)" opacity="0.75">NW</text>
+
+              {/* Rotating Qibla Pointer with detailed Kaaba crest */}
               <g
-                transform={`rotate(${needleRotation} 120 120)`}
-                style={{ transition: 'transform 300ms ease-out' }}
+                transform={`rotate(${needleRotation} 130 130)`}
+                style={{ transition: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+                filter="url(#qm-needle-shadow)"
               >
-                <polygon points="120,38 128,120 112,120" fill="var(--qm-primary)" />
-                <polygon points="120,185 126,120 114,120" fill="var(--qm-ink-muted)" opacity="0.35" />
-                <rect x="112" y="34" width="16" height="16" rx="2" fill="var(--qm-gold)" />
-                <circle cx="120" cy="120" r="8" fill="var(--qm-surface)" stroke="var(--qm-primary)" strokeWidth="2.5" />
+                <polygon points="130,48 138,130 130,130" fill="var(--qm-primary)" />
+                <polygon points="130,48 122,130 130,130" fill="var(--qm-primary-deep)" />
+                <polygon points="130,198 136,130 124,130" fill="var(--qm-ink-muted)" opacity="0.32" />
+
+                {/* Miniature Kaaba crest (black stone cube with gold Kiswah band) */}
+                <g transform="translate(130 48)">
+                  <rect x="-8.5" y="-13" width="17" height="17" rx="2.5" fill="#171715" stroke="var(--qm-gold)" strokeWidth="1.2" />
+                  <rect x="-8" y="-8.5" width="16" height="2.6" fill="var(--qm-gold)" />
+                </g>
+
+                {/* Gilded center pivot */}
+                <circle cx="130" cy="130" r="9.5" fill="var(--qm-surface)" stroke="var(--qm-gold)" strokeWidth="2.2" />
+                <circle cx="130" cy="130" r="3.5" fill="var(--qm-primary)" />
               </g>
             </svg>
           </div>

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { TOTAL_MUSHAF_PAGES, TOTAL_QURAN_AYAHS } from '../lib/catalog';
+import { CircularProgressRing } from '../components/Ornaments';
 
 export const BookmarksView: React.FC = () => {
   const {
@@ -236,7 +237,7 @@ export const BookmarksView: React.FC = () => {
               filteredBookmarks.map((bm) => {
                 const s = surahs.find((x) => x.id === bm.surahId);
                 return (
-                  <div key={bm.id} className="rounded-xl qm-card p-5 space-y-3">
+                  <div key={bm.id} className="rounded-xl qm-card qm-card-interactive p-5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <button
                         onClick={() => openSurah(bm.surahId, bm.ayahNumber)}
@@ -349,13 +350,21 @@ export const BookmarksView: React.FC = () => {
             {/* Daily Goal & 7-Day Activity */}
             <div className="rounded-2xl qm-card p-6 space-y-5">
               <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
-                    Daily Reading Goal
-                  </h2>
-                  <p className="text-xs text-[var(--qm-ink-muted)] tabular-nums">
-                    Today: {progress.todayAyahsRead} / {progress.dailyGoalAyahs} ayahs · Streak: {progress.streakDays}d
-                  </p>
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <CircularProgressRing
+                    percent={Math.min(100, Math.round((progress.todayAyahsRead / Math.max(1, progress.dailyGoalAyahs)) * 100))}
+                    size={54}
+                    strokeWidth={4.5}
+                    label={`${Math.min(100, Math.round((progress.todayAyahsRead / Math.max(1, progress.dailyGoalAyahs)) * 100))}%`}
+                  />
+                  <div className="min-w-0">
+                    <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
+                      Daily Reading Goal
+                    </h2>
+                    <p className="text-xs text-[var(--qm-ink-muted)] tabular-nums">
+                      Today: {progress.todayAyahsRead} / {progress.dailyGoalAyahs} ayahs · Streak: {progress.streakDays}d
+                    </p>
+                  </div>
                 </div>
                 <input
                   type="number"
@@ -363,7 +372,7 @@ export const BookmarksView: React.FC = () => {
                   max={500}
                   value={progress.dailyGoalAyahs}
                   onChange={(e) => updateDailyGoal(Number(e.target.value) || 10)}
-                  className="w-20 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 text-sm tabular-nums text-center"
+                  className="w-20 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 text-sm tabular-nums text-center shrink-0"
                   aria-label="Daily ayah target"
                 />
               </div>
@@ -380,7 +389,9 @@ export const BookmarksView: React.FC = () => {
                       <div className="w-full flex-1 flex items-end">
                         <div
                           className={`w-full rounded-t-md transition-all ${
-                            hit ? 'bg-[var(--qm-primary)]' : 'bg-[var(--qm-primary)]/35'
+                            hit
+                              ? 'bg-gradient-to-t from-[var(--qm-primary)] to-[var(--qm-gold)]'
+                              : 'bg-[var(--qm-primary)]/30'
                           }`}
                           style={{ height: `${pct}%` }}
                         />
@@ -452,7 +463,7 @@ export const BookmarksView: React.FC = () => {
 
           {/* 30-Juz Completion Tracker */}
           <div className="rounded-2xl qm-card p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
                   30-Juz Completion Tracker
@@ -461,6 +472,12 @@ export const BookmarksView: React.FC = () => {
                   {progress.completedJuz.length} of 30 Juz completed ({Math.round((progress.completedJuz.length / 30) * 100)}%)
                 </p>
               </div>
+              <CircularProgressRing
+                percent={Math.round((progress.completedJuz.length / 30) * 100)}
+                size={56}
+                strokeWidth={4.5}
+                label={`${progress.completedJuz.length}/30`}
+              />
             </div>
             <div className="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-10 gap-2.5">
               {Array.from({ length: 30 }, (_, i) => i + 1).map((num) => {

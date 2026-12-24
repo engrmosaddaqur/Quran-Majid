@@ -277,7 +277,7 @@ export const SettingsView: React.FC = () => {
               ))}
             </select>
           </div>
-          <div className="flex items-end gap-4 pb-1.5">
+          <div className="flex flex-wrap items-center gap-4 pb-1.5">
             <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
               <input
                 type="checkbox"
@@ -287,15 +287,26 @@ export const SettingsView: React.FC = () => {
               />
               <span>Screen wake lock while reading</span>
             </label>
-            <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings.remindersEnabled}
-                onChange={(e) => updateSettings({ remindersEnabled: e.target.checked })}
-                className="accent-[var(--qm-primary)] w-4 h-4"
-              />
-              <span>Daily reminder ({settings.reminderTime})</span>
-            </label>
+            <div className="inline-flex items-center gap-2 text-xs">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.remindersEnabled}
+                  onChange={(e) => updateSettings({ remindersEnabled: e.target.checked })}
+                  className="accent-[var(--qm-primary)] w-4 h-4"
+                />
+                <span>Daily reminder</span>
+              </label>
+              {settings.remindersEnabled && (
+                <input
+                  type="time"
+                  value={settings.reminderTime}
+                  onChange={(e) => updateSettings({ reminderTime: e.target.value })}
+                  className="rounded border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2 py-0.5 text-xs tabular-nums"
+                  aria-label="Daily reminder time"
+                />
+              )}
+            </div>
           </div>
         </div>
       </section>

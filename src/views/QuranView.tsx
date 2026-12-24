@@ -48,7 +48,13 @@ import type {
   ReaderLayoutMode,
   ReadingTheme,
 } from '../types/quran';
-import { AyahMedallion, BismillahBanner, IslamicDivider } from '../components/Ornaments';
+import {
+  AyahMedallion,
+  BismillahBanner,
+  CornerArabesque,
+  IslamicDivider,
+  SurahNumberEmblem,
+} from '../components/Ornaments';
 
 export const QuranView: React.FC = () => {
   const {
@@ -101,8 +107,37 @@ export const QuranView: React.FC = () => {
   const [noteDraft, setNoteDraft] = useState('');
   const [mushafSelectedAyah, setMushafSelectedAyah] = useState<AyahData | null>(null);
 
+  const [scrollProgress, setScrollProgress] = useState(0);
+
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const readerContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Track vertical reading progress along the active Surah / Mushaf page
+  useEffect(() => {
+    if (mode !== 'reader') {
+      setScrollProgress(0);
+      return;
+    }
+    const update = () => {
+      if (isFullscreen && readerContainerRef.current) {
+        const el = readerContainerRef.current;
+        const max = Math.max(1, el.scrollHeight - el.clientHeight);
+        setScrollProgress(Math.max(0, Math.min(100, (el.scrollTop / max) * 100)));
+      } else {
+        const doc = document.documentElement;
+        const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+        setScrollProgress(Math.max(0, Math.min(100, (window.scrollY / max) * 100)));
+      }
+    };
+    update();
+    const target = isFullscreen && readerContainerRef.current ? readerContainerRef.current : window;
+    target.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    return () => {
+      target.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [mode, isFullscreen, ayahs.length, settings.readerLayout]);
 
   // Sync external navigation targets (e.g. from Home, Search, Bookmarks)
   useEffect(() => {
@@ -144,7 +179,6 @@ export const QuranView: React.FC = () => {
           if (!alive) return;
           setAyahs(list);
           if (list[0]) {
-            setActiveSurahId(list[0].surahId);
             recordReading(list[0].surahId, list[0].ayahNumber);
           }
         } else {
@@ -160,6 +194,7 @@ export const QuranView: React.FC = () => {
             recordReading(activeSurahId, highlightAyah || 1);
           }
           if (settings.showInlineWordByWord) {
+            setWordsMap({});
             fetchSurahWords(activeSurahId)
               .then((wm) => {
                 if (alive) setWordsMap(wm);
@@ -181,8 +216,7 @@ export const QuranView: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     mode,
-    activeSurahId,
-    activePage,
+    settings.readerLayout === 'page' ? activePage : activeSurahId,
     settings.readerLayout,
     settings.bnEditionId,
     settings.enEditionId,
@@ -389,12 +423,10 @@ export const QuranView: React.FC = () => {
                     setMode('reader');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="rounded-xl qm-card p-4 flex items-center justify-between gap-3 text-left hover:border-[var(--qm-primary)]/50 transition-colors cursor-pointer group"
+                  className="rounded-xl qm-card qm-card-interactive p-4 flex items-center justify-between gap-3 text-left cursor-pointer group"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <span className="w-10 h-10 rounded-lg bg-[var(--qm-primary-soft)] text-[var(--qm-primary)] text-xs font-semibold tabular-nums flex items-center justify-center shrink-0">
-                      {s.id}
-                    </span>
+                    <SurahNumberEmblem number={s.id} className="w-10 h-10" />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[var(--qm-ink)] truncate group-hover:text-[var(--qm-primary)] transition-colors">
                         {s.nameSimple}
@@ -433,10 +465,10 @@ export const QuranView: React.FC = () => {
                     setMode('reader');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="rounded-xl qm-card p-5 text-left hover:border-[var(--qm-primary)]/50 transition-colors cursor-pointer"
+                  className="rounded-xl qm-card qm-card-interactive p-5 text-left cursor-pointer group"
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-display text-xl font-semibold text-[var(--qm-primary)]">
+                  <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-[var(--qm-border)]">
+                    <span className="font-display text-xl font-semibold text-[var(--qm-primary)] group-hover:text-[var(--qm-gold)] transition-colors">
                       Juz {j.juzNumber}
                     </span>
                     <span className="text-xs text-[var(--qm-ink-muted)] tabular-nums">
@@ -514,8 +546,10 @@ export const QuranView: React.FC = () => {
   }
 
   // --- READER VIEW ---
+  const toolbarSurahId =
+    settings.readerLayout === 'page' && ayahs[0] ? ayahs[0].surahId : activeSurahId;
   const isPlayingThisSurah =
-    audio.isPlaying && audio.surahId === activeSurahId && audio.ayahNumber === 0;
+    audio.isPlaying && audio.surahId === toolbarSurahId && audio.ayahNumber === 0;
 
   return (
     <div
@@ -527,8 +561,20 @@ export const QuranView: React.FC = () => {
         <div
           className={`sticky ${
             isFullscreen ? 'top-0' : 'top-14'
-          } z-20 rounded-xl qm-card px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2`}
+          } z-20 rounded-xl qm-card overflow-hidden`}
         >
+          {/* Thin Reading Progress Hairline */}
+          <div className="h-[2px] w-full bg-[var(--qm-border)]/60">
+            <div
+              className="h-full transition-[width] duration-150 ease-out"
+              style={{
+                width: `${scrollProgress}%`,
+                background:
+                  'linear-gradient(90deg, var(--qm-primary), var(--qm-gold), var(--qm-primary))',
+              }}
+            />
+          </div>
+          <div className="px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               onClick={() => {
@@ -562,7 +608,7 @@ export const QuranView: React.FC = () => {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               onClick={() =>
-                isPlayingThisSurah ? togglePlayPause() : playSurah(activeSurahId)
+                isPlayingThisSurah ? togglePlayPause() : playSurah(toolbarSurahId)
               }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--qm-primary-soft)] text-[var(--qm-primary)] text-xs font-medium hover:opacity-90 cursor-pointer"
               title="Play full Surah"
@@ -591,6 +637,7 @@ export const QuranView: React.FC = () => {
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
+          </div>
           </div>
         </div>
 
@@ -804,34 +851,41 @@ export const QuranView: React.FC = () => {
           </div>
         )}
 
-        {/* Surah Header Banner */}
+        {/* Surah Header Banner (Illuminated Folio Cartouche) */}
         {activeSurah && settings.readerLayout !== 'page' && (
-          <div className="rounded-2xl qm-card qm-pattern-subtle p-6 sm:p-8 text-center">
-            <p className="text-xs font-medium text-[var(--qm-gold)] tracking-wide">
-              Surah {activeSurah.id} · {activeSurah.revelationPlace === 'makkah' ? tr.makki : tr.madani} ·{' '}
-              {activeSurah.versesCount} Ayahs · Pages {activeSurah.pages[0]}–{activeSurah.pages[1]}
-            </p>
-            <h1
-              className="arabic-text font-quran-uthmani text-4xl sm:text-5xl text-[var(--qm-ink)] mt-2 leading-tight"
-              lang="ar"
-            >
-              سورة {activeSurah.nameArabic}
-            </h1>
-            <p className="font-display text-2xl font-semibold text-[var(--qm-ink)] mt-2">
-              {activeSurah.nameSimple} — {activeSurah.nameEnglishMeaning}
-            </p>
-            <p className="font-bengali text-sm text-[var(--qm-ink-muted)] mt-0.5">
-              {activeSurah.nameBengali}
-            </p>
-
-            {/* Translator attribution */}
-            {(showBn || showEn) && (
-              <p className="text-[11px] text-[var(--qm-ink-muted)] mt-4">
-                {showBn ? `BN: ${bnEdition?.name}` : ''}
-                {showBn && showEn ? ' · ' : ''}
-                {showEn ? `EN: ${enEdition?.name}` : ''}
+          <div className="rounded-2xl qm-folio-frame qm-pattern-subtle p-7 sm:p-10 text-center">
+            <CornerArabesque position="tl" />
+            <CornerArabesque position="tr" />
+            <CornerArabesque position="bl" />
+            <CornerArabesque position="br" />
+            <div className="relative z-10">
+              <p className="text-xs font-medium text-[var(--qm-gold)] tracking-wide tabular-nums">
+                Surah {activeSurah.id} · {activeSurah.revelationPlace === 'makkah' ? tr.makki : tr.madani} ·{' '}
+                {activeSurah.versesCount} Ayahs · Pages {activeSurah.pages[0]}–{activeSurah.pages[1]}
               </p>
-            )}
+              <h1
+                className="arabic-text font-quran-uthmani text-4xl sm:text-5xl text-[var(--qm-ink)] mt-2.5 leading-tight"
+                lang="ar"
+              >
+                سورة {activeSurah.nameArabic}
+              </h1>
+              <IslamicDivider className="max-w-xs mx-auto my-3" />
+              <p className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
+                {activeSurah.nameSimple} — {activeSurah.nameEnglishMeaning}
+              </p>
+              <p className="font-bengali text-sm text-[var(--qm-ink-muted)] mt-0.5">
+                {activeSurah.nameBengali}
+              </p>
+
+              {/* Translator attribution */}
+              {(showBn || showEn) && (
+                <p className="text-[11px] text-[var(--qm-ink-muted)] mt-3.5">
+                  {showBn ? `BN: ${bnEdition?.name}` : ''}
+                  {showBn && showEn ? ' · ' : ''}
+                  {showEn ? `EN: ${enEdition?.name}` : ''}
+                </p>
+              )}
+            </div>
           </div>
         )}
 
@@ -880,9 +934,14 @@ export const QuranView: React.FC = () => {
         {!loading &&
           !error &&
           (settings.readerLayout === 'mushaf' || settings.readerLayout === 'page') && (
-            <div className="rounded-2xl qm-card p-6 sm:p-10 space-y-6">
+            <div className="rounded-2xl qm-folio-frame p-7 sm:p-12 space-y-6">
+              <CornerArabesque position="tl" />
+              <CornerArabesque position="tr" />
+              <CornerArabesque position="bl" />
+              <CornerArabesque position="br" />
+              <div className="relative z-10 space-y-6">
               {settings.readerLayout === 'page' && (
-                <div className="flex items-center justify-between text-xs text-[var(--qm-ink-muted)] pb-3 border-b border-[var(--qm-border)] tabular-nums">
+                <div className="flex items-center justify-between text-xs text-[var(--qm-ink-muted)] pb-3 border-b border-[var(--qm-gold-line)]/60 tabular-nums">
                   <span>Juz {ayahs[0]?.juzNumber || 1}</span>
                   <span className="font-semibold text-[var(--qm-ink)]">
                     Page {activePage} / {TOTAL_MUSHAF_PAGES}
@@ -990,6 +1049,7 @@ export const QuranView: React.FC = () => {
                   </div>
                 </div>
               )}
+              </div>
             </div>
           )}
 
@@ -1013,8 +1073,10 @@ export const QuranView: React.FC = () => {
                   key={ayah.verseKey}
                   id={`ayah-${ayah.surahId}-${ayah.ayahNumber}`}
                   onClick={() => recordReading(ayah.surahId, ayah.ayahNumber)}
-                  className={`rounded-2xl qm-card p-5 sm:p-6 transition-colors ${
-                    isPlayingThis ? 'ring-1 ring-[var(--qm-primary)]' : ''
+                  className={`rounded-2xl qm-card p-5 sm:p-6 transition-all duration-200 ${
+                    isPlayingThis
+                      ? 'border-[var(--qm-gold-line)] shadow-md'
+                      : 'hover:border-[var(--qm-border-strong)]'
                   }`}
                   style={hl ? { backgroundColor: getHighlightBg(hl.color) } : undefined}
                 >

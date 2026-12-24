@@ -16,7 +16,7 @@ import {
   fetchSurahWords,
 } from '../lib/quranApi';
 import type { AyahData, AyahWord, TafsirEntry } from '../types/quran';
-import { IslamicDivider } from '../components/Ornaments';
+import { CornerArabesque, IslamicDivider } from '../components/Ornaments';
 
 export const LearnView: React.FC = () => {
   const {
@@ -220,34 +220,41 @@ export const LearnView: React.FC = () => {
       {/* WORD-BY-WORD TAB */}
       {subTab === 'wbw' && !loading && !error && currentAyah && (
         <div className="space-y-6">
-          {/* Full Ayah Context */}
-          <div className="rounded-2xl qm-card p-6 space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold text-[var(--qm-primary)] tabular-nums">
-                {activeSurah?.nameSimple} · {currentAyah.verseKey}
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => playAyah(currentAyah.surahId, currentAyah.ayahNumber)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--qm-primary-soft)] text-[var(--qm-primary)] text-xs font-medium cursor-pointer"
-                >
-                  <Volume2 className="w-3.5 h-3.5" /> Play Ayah
-                </button>
-                <button
-                  onClick={() => openSurah(currentAyah.surahId, currentAyah.ayahNumber)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--qm-border)] text-xs text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)] cursor-pointer"
-                >
-                  Reader <ArrowRight className="w-3 h-3" />
-                </button>
+          {/* Full Ayah Context — Illuminated Folio Frame */}
+          <div className="rounded-2xl qm-folio-frame qm-pattern-subtle p-6 sm:p-8 space-y-4">
+            <CornerArabesque position="tl" />
+            <CornerArabesque position="tr" />
+            <CornerArabesque position="bl" />
+            <CornerArabesque position="br" />
+            <div className="relative z-10 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-semibold text-[var(--qm-gold)] tabular-nums">
+                  {activeSurah?.nameSimple} · {currentAyah.verseKey}
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => playAyah(currentAyah.surahId, currentAyah.ayahNumber)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--qm-primary-soft)] text-[var(--qm-primary)] text-xs font-medium cursor-pointer"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" /> Play Ayah
+                  </button>
+                  <button
+                    onClick={() => openSurah(currentAyah.surahId, currentAyah.ayahNumber)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-surface)] text-xs text-[var(--qm-ink)] hover:border-[var(--qm-gold-line)] cursor-pointer"
+                  >
+                    Reader <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <p className={`arabic-text ${arabicFontClass} text-3xl text-right leading-[2.3] text-[var(--qm-ink)]`} lang="ar">
-              {currentAyah.textUthmani}
-            </p>
-            <div className="pt-3 border-t border-[var(--qm-border)] grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-              <p className="font-bengali text-[var(--qm-ink)] leading-relaxed">{currentAyah.translationBn}</p>
-              <p className="text-[var(--qm-ink-muted)] leading-relaxed">{currentAyah.translationEn}</p>
+              <p className={`arabic-text ${arabicFontClass} text-3xl sm:text-4xl text-right leading-[2.35] text-[var(--qm-ink)]`} lang="ar">
+                {currentAyah.textUthmani}
+              </p>
+              <IslamicDivider />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <p className="font-bengali text-[var(--qm-ink)] leading-relaxed">{currentAyah.translationBn}</p>
+                <p className="text-[var(--qm-ink-muted)] leading-relaxed">{currentAyah.translationEn}</p>
+              </div>
             </div>
           </div>
 
@@ -266,7 +273,7 @@ export const LearnView: React.FC = () => {
                 return (
                   <div
                     key={w.id}
-                    className="rounded-xl qm-card p-4 flex flex-col items-center text-center justify-between gap-2 hover:border-[var(--qm-primary)]/45 transition-colors"
+                    className="rounded-xl qm-card qm-card-interactive p-4 flex flex-col items-center text-center justify-between gap-2"
                   >
                     <div className="w-full flex items-center justify-between" dir="ltr">
                       <button
@@ -333,35 +340,41 @@ export const LearnView: React.FC = () => {
       {/* TAFSIR & ISLAMIC STUDY TAB */}
       {subTab === 'tafsir' && !loading && !error && currentAyah && (
         <div className="space-y-6">
-          {/* Clearly Distinguished Quranic Verse Panel */}
-          <div className="rounded-2xl qm-card p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2 text-xs text-[var(--qm-ink-muted)]">
-              <span className="font-semibold text-[var(--qm-primary)] tabular-nums">
-                Quran Text · {activeSurah?.nameSimple} ({currentAyah.verseKey})
-              </span>
-              <button
-                onClick={() => openSurah(currentAyah.surahId, currentAyah.ayahNumber)}
-                className="inline-flex items-center gap-1 text-[var(--qm-primary)] hover:underline cursor-pointer"
-              >
-                <BookOpen className="w-3.5 h-3.5" /> Open in Reader
-              </button>
-            </div>
-            <p className={`arabic-text ${arabicFontClass} text-3xl text-right leading-[2.3] text-[var(--qm-ink)]`} lang="ar">
-              {currentAyah.textUthmani}
-            </p>
-            <IslamicDivider />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-              <div>
-                <p className="text-[11px] text-[var(--qm-ink-muted)] mb-1">Bengali Translation</p>
-                <p className="font-bengali text-[var(--qm-ink)] leading-relaxed">
-                  {currentAyah.translationBn}
-                </p>
+          {/* Clearly Distinguished Verbatim Quranic Verse Panel */}
+          <div className="rounded-2xl qm-folio-frame qm-pattern-subtle p-6 sm:p-8 space-y-4">
+            <CornerArabesque position="tl" />
+            <CornerArabesque position="tr" />
+            <CornerArabesque position="bl" />
+            <CornerArabesque position="br" />
+            <div className="relative z-10 space-y-4">
+              <div className="flex items-center justify-between gap-2 text-xs text-[var(--qm-ink-muted)]">
+                <span className="font-semibold text-[var(--qm-gold)] tabular-nums">
+                  Quran Text · {activeSurah?.nameSimple} ({currentAyah.verseKey})
+                </span>
+                <button
+                  onClick={() => openSurah(currentAyah.surahId, currentAyah.ayahNumber)}
+                  className="inline-flex items-center gap-1 text-[var(--qm-primary)] hover:underline cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5" /> Open in Reader
+                </button>
               </div>
-              <div>
-                <p className="text-[11px] text-[var(--qm-ink-muted)] mb-1">English Translation</p>
-                <p className="text-[var(--qm-ink-muted)] leading-relaxed">
-                  {currentAyah.translationEn}
-                </p>
+              <p className={`arabic-text ${arabicFontClass} text-3xl sm:text-4xl text-right leading-[2.35] text-[var(--qm-ink)]`} lang="ar">
+                {currentAyah.textUthmani}
+              </p>
+              <IslamicDivider />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="text-[11px] text-[var(--qm-gold)] font-medium mb-1">Bengali Translation</p>
+                  <p className="font-bengali text-[var(--qm-ink)] leading-relaxed">
+                    {currentAyah.translationBn}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-[var(--qm-gold)] font-medium mb-1">English Translation</p>
+                  <p className="text-[var(--qm-ink-muted)] leading-relaxed">
+                    {currentAyah.translationEn}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -440,7 +453,7 @@ export const LearnView: React.FC = () => {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {favoriteWords.map((w) => (
-                <div key={w.id} className="rounded-xl qm-card p-5 flex items-center justify-between gap-4">
+                <div key={w.id} className="rounded-xl qm-card qm-card-interactive p-5 flex items-center justify-between gap-4">
                   <div className="space-y-1 min-w-0">
                     <p className="text-[11px] font-semibold text-[var(--qm-primary)] tabular-nums">
                       {w.verseKey}

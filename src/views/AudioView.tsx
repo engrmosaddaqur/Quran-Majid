@@ -13,6 +13,11 @@ import {
 import { useApp } from '../context/AppContext';
 import { RECITERS } from '../lib/catalog';
 import { cacheAudioForSurah, getCachedAudioUrls } from '../lib/quranApi';
+import {
+  IlluminatedArchBackdrop,
+  SurahNumberEmblem,
+  WaveformBars,
+} from '../components/Ornaments';
 
 function fmtTime(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '0:00';
@@ -94,56 +99,86 @@ export const AudioView: React.FC = () => {
         </p>
       </div>
 
-      {/* Main Studio Player Card */}
-      <section className="rounded-2xl qm-card qm-pattern-subtle p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-[var(--qm-gold)]">Now Selected</p>
-            <h2 className="font-display text-3xl font-semibold text-[var(--qm-ink)]">
+      {/* Main Studio Player Card — Emerald Sanctuary */}
+      <section className="relative overflow-hidden rounded-2xl qm-sanctuary p-6 sm:p-9 space-y-6">
+        <div className="absolute inset-0 qm-pattern-bg opacity-35 pointer-events-none" aria-hidden="true" />
+        <div
+          className="absolute -top-20 -right-20 w-72 h-72 rounded-full pointer-events-none opacity-25"
+          style={{ background: 'radial-gradient(circle, #e5c97f 0%, transparent 70%)' }}
+          aria-hidden="true"
+        />
+        <IlluminatedArchBackdrop className="hidden sm:block absolute right-4 bottom-0 w-72 h-56 text-[#e5c97f] opacity-55" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2.5">
+              <p className="text-xs font-medium tracking-wide text-[#e5c97f]">
+                {audio.isPlaying ? 'Now Reciting' : 'Now Selected'}
+              </p>
+              <WaveformBars active={audio.isPlaying} className="text-[#e5c97f]" />
+            </div>
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#f9f7f2] leading-tight">
               {currentSurah ? `${currentSurah.id}. ${currentSurah.nameSimple}` : 'Al-Fatihah'}
             </h2>
-            <p className="text-sm text-[var(--qm-ink-muted)]">
+            <p className="text-sm text-white/80">
               {currentReciter.name} ·{' '}
               {audio.ayahNumber > 0 ? `Ayah ${audio.ayahNumber}` : 'Full Surah Recitation'}
             </p>
           </div>
           {currentSurah && (
-            <span className="arabic-text font-quran-uthmani text-4xl text-[var(--qm-ink)]" lang="ar">
+            <span
+              className="arabic-text font-quran-uthmani text-4xl sm:text-5xl text-[#f3e6c2] leading-relaxed pr-1"
+              lang="ar"
+            >
               {currentSurah.nameArabic}
             </span>
           )}
         </div>
 
         {/* Progress Scrubber */}
-        <div className="space-y-2">
-          <input
-            type="range"
-            min={0}
-            max={audio.duration || 100}
-            value={Math.min(audio.currentTime, audio.duration || 100)}
-            onChange={(e) => seekAudio(Number(e.target.value))}
-            className="qm-range w-full"
-            aria-label="Seek audio"
-          />
-          <div className="flex justify-between text-xs text-[var(--qm-ink-muted)] tabular-nums">
+        <div className="relative z-10 space-y-2">
+          <div className="relative">
+            <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#d8b663] to-[#f2dd9d] transition-[width] duration-150"
+                style={{
+                  width: `${
+                    audio.duration > 0
+                      ? Math.min(100, (audio.currentTime / audio.duration) * 100)
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={audio.duration || 100}
+              value={Math.min(audio.currentTime, audio.duration || 100)}
+              onChange={(e) => seekAudio(Number(e.target.value))}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              aria-label="Seek audio"
+            />
+          </div>
+          <div className="flex justify-between text-xs text-white/75 tabular-nums">
             <span>{fmtTime(audio.currentTime)}</span>
             <span>{fmtTime(audio.duration)}</span>
           </div>
         </div>
 
         {/* Playback Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
             <button
               onClick={prevAyah}
-              className="p-2.5 rounded-full border border-[var(--qm-border-strong)] hover:bg-[var(--qm-surface-alt)] cursor-pointer"
+              className="p-2.5 rounded-full border border-[#e5c97f]/35 text-[#f9f7f2] hover:bg-white/10 transition-colors cursor-pointer"
               aria-label="Previous"
             >
               <SkipBack className="w-4 h-4" />
             </button>
             <button
               onClick={togglePlayPause}
-              className="w-12 h-12 rounded-full bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] hover:bg-[var(--qm-primary-hover)] flex items-center justify-center shadow-sm cursor-pointer"
+              className="w-13 h-13 rounded-full bg-[#f9f7f2] text-[#094f3c] hover:bg-white flex items-center justify-center shadow-lg transition-transform active:scale-95 cursor-pointer"
               aria-label={audio.isPlaying ? 'Pause' : 'Play'}
             >
               {audio.isLoading ? (
@@ -156,7 +191,7 @@ export const AudioView: React.FC = () => {
             </button>
             <button
               onClick={nextAyah}
-              className="p-2.5 rounded-full border border-[var(--qm-border-strong)] hover:bg-[var(--qm-surface-alt)] cursor-pointer"
+              className="p-2.5 rounded-full border border-[#e5c97f]/35 text-[#f9f7f2] hover:bg-white/10 transition-colors cursor-pointer"
               aria-label="Next"
             >
               <SkipForward className="w-4 h-4" />
@@ -170,10 +205,10 @@ export const AudioView: React.FC = () => {
                   audio.repeatAyah === 'off' ? '3x' : audio.repeatAyah === '3x' ? 'loop' : 'off'
                 )
               }
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
                 audio.repeatAyah !== 'off'
-                  ? 'border-[var(--qm-primary)] bg-[var(--qm-primary-soft)] text-[var(--qm-primary)]'
-                  : 'border-[var(--qm-border)] text-[var(--qm-ink-muted)]'
+                  ? 'border-[#e5c97f] bg-[#e5c97f]/20 text-[#f3e6c2]'
+                  : 'border-white/25 text-white/80 hover:bg-white/10'
               }`}
             >
               <Repeat className="w-3.5 h-3.5" />
@@ -182,10 +217,10 @@ export const AudioView: React.FC = () => {
 
             <button
               onClick={() => setRepeatSurah(!audio.repeatSurah)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
                 audio.repeatSurah
-                  ? 'border-[var(--qm-primary)] bg-[var(--qm-primary-soft)] text-[var(--qm-primary)]'
-                  : 'border-[var(--qm-border)] text-[var(--qm-ink-muted)]'
+                  ? 'border-[#e5c97f] bg-[#e5c97f]/20 text-[#f3e6c2]'
+                  : 'border-white/25 text-white/80 hover:bg-white/10'
               }`}
             >
               <Repeat className="w-3.5 h-3.5" />
@@ -195,7 +230,7 @@ export const AudioView: React.FC = () => {
             <select
               value={audio.speed}
               onChange={(e) => setAudioSpeed(Number(e.target.value))}
-              className="rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 text-xs tabular-nums"
+              className="rounded-lg border border-white/25 bg-[#094f3c] text-[#f9f7f2] px-2.5 py-1.5 text-xs tabular-nums cursor-pointer"
               aria-label="Playback speed"
             >
               {[0.75, 1, 1.25, 1.5].map((sp) => (
@@ -208,7 +243,7 @@ export const AudioView: React.FC = () => {
         </div>
 
         {audio.error && (
-          <p className="text-xs text-[var(--qm-gold)]">{audio.error}</p>
+          <p className="relative z-10 text-xs text-[#f3e6c2]">{audio.error}</p>
         )}
       </section>
 
@@ -229,10 +264,10 @@ export const AudioView: React.FC = () => {
                     else playAyah(audio.surahId, Math.max(1, audio.ayahNumber), r.id);
                   }
                 }}
-                className={`rounded-xl p-4 text-left border transition-colors cursor-pointer ${
+                className={`rounded-xl p-4 text-left border transition-all cursor-pointer qm-card-interactive ${
                   active
-                    ? 'border-[var(--qm-primary)] bg-[var(--qm-primary-soft)]'
-                    : 'qm-card hover:border-[var(--qm-border-strong)]'
+                    ? 'border-[var(--qm-gold-line)] bg-[var(--qm-primary-soft)] shadow-sm'
+                    : 'qm-card'
                 }`}
               >
                 <p className="text-xs font-semibold text-[var(--qm-ink)] leading-snug">{r.name}</p>
@@ -298,16 +333,17 @@ export const AudioView: React.FC = () => {
                   onClick={() => playSurah(s.id, selectedReciter)}
                   className="flex items-center gap-3.5 min-w-0 flex-1 text-left cursor-pointer"
                 >
-                  <span className="text-xs font-semibold tabular-nums text-[var(--qm-primary)] w-7 shrink-0">
-                    {s.id}
-                  </span>
+                  <SurahNumberEmblem number={s.id} className="w-9 h-9" />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[var(--qm-ink)] truncate">
-                      {s.nameSimple}{' '}
-                      <span className="font-normal font-bengali text-[var(--qm-ink-muted)]">
-                        · {s.nameBengali}
-                      </span>
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-semibold text-[var(--qm-ink)] truncate">
+                        {s.nameSimple}{' '}
+                        <span className="font-normal font-bengali text-[var(--qm-ink-muted)]">
+                          · {s.nameBengali}
+                        </span>
+                      </p>
+                      {playingThis && <WaveformBars active className="text-[var(--qm-primary)] shrink-0" />}
+                    </div>
                     <p className="text-[11px] text-[var(--qm-ink-muted)] tabular-nums">
                       {s.versesCount} ayahs · {s.revelationPlace === 'makkah' ? 'Makki' : 'Madani'}
                     </p>

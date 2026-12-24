@@ -74,7 +74,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 >
                   {link.label}
                   {active && (
-                    <span className="absolute left-0 right-0 -bottom-[17px] h-[2px] bg-[var(--qm-primary)]" />
+                    <span className="absolute left-0 right-0 -bottom-[17px] h-[2px] bg-gradient-to-r from-[var(--qm-primary)] via-[var(--qm-gold)] to-[var(--qm-primary)]" />
                   )}
                 </button>
               );
@@ -85,7 +85,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setSearchOpen(true)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] hover:bg-[var(--qm-primary-hover)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] hover:bg-[var(--qm-primary-hover)] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
               aria-label="Search Quran"
             >
               <Search className="w-3.5 h-3.5" />
@@ -121,7 +121,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Main Content */}
       <main
-        className={`flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 ${
+        key={activeTab}
+        className={`flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 qm-animate-in ${
           hasMiniPlayer ? 'pb-40 md:pb-24' : 'pb-24 md:pb-12'
         }`}
       >

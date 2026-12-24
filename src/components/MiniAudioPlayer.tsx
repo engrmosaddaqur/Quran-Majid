@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { RECITERS } from '../lib/catalog';
+import { WaveformBars } from './Ornaments';
 
 function formatClock(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '0:00';
@@ -35,10 +36,23 @@ export const MiniAudioPlayer: React.FC = () => {
 
   const surah = surahs.find((s) => s.id === audio.surahId);
   const reciter = RECITERS.find((r) => r.id === audio.reciterId);
+  const progressPct = audio.duration > 0 ? Math.min(100, (audio.currentTime / audio.duration) * 100) : 0;
 
   return (
-    <div className="fixed bottom-15 md:bottom-0 left-0 right-0 z-30 border-t border-[var(--qm-border-strong)] bg-[var(--qm-surface)]/97 backdrop-blur-md shadow-lg">
+    <div className="fixed bottom-15 md:bottom-0 left-0 right-0 z-30 border-t border-[var(--qm-gold-line)] bg-[var(--qm-surface)]/97 backdrop-blur-md shadow-xl">
+      {/* Ultra-thin live progress hairline */}
+      <div className="h-[2px] w-full bg-[var(--qm-surface-alt)] overflow-hidden">
+        <div
+          className="h-full bg-gradient-to-r from-[var(--qm-primary)] to-[var(--qm-gold)] transition-[width] duration-150"
+          style={{ width: `${progressPct}%` }}
+        />
+      </div>
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-3 sm:gap-5">
+        <div className="hidden sm:flex text-[var(--qm-primary)] shrink-0">
+          <WaveformBars active={audio.isPlaying} />
+        </div>
+
         <button
           onClick={() => (audio.ayahNumber > 0 ? openSurah(audio.surahId, audio.ayahNumber) : setActiveTab('audio'))}
           className="min-w-0 flex-1 text-left cursor-pointer"
@@ -52,7 +66,7 @@ export const MiniAudioPlayer: React.FC = () => {
           </p>
         </button>
 
-        <div className="hidden sm:flex items-center gap-2.5 w-60 lg:w-80">
+        <div className="hidden sm:flex items-center gap-2.5 w-56 lg:w-72">
           <span className="text-[11px] text-[var(--qm-ink-muted)] tabular-nums w-9 text-right">
             {formatClock(audio.currentTime)}
           </span>
@@ -80,7 +94,7 @@ export const MiniAudioPlayer: React.FC = () => {
           </button>
           <button
             onClick={togglePlayPause}
-            className="w-9 h-9 rounded-full bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] hover:bg-[var(--qm-primary-hover)] flex items-center justify-center transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] hover:bg-[var(--qm-primary-hover)] flex items-center justify-center transition-colors shadow-sm cursor-pointer"
             aria-label={audio.isPlaying ? 'Pause' : 'Play'}
           >
             {audio.isLoading ? (
