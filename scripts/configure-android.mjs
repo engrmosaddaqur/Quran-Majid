@@ -68,12 +68,10 @@ function configureBuildGradle() {
         checkReleaseBuilds false
         abortOnError false
     }
-    def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-    def hasReleaseSigning = releaseKeystorePath != null && !releaseKeystorePath.isEmpty() && file(releaseKeystorePath).exists()
     signingConfigs {
         release {
-            if (hasReleaseSigning) {
-                storeFile file(releaseKeystorePath)
+            if (System.getenv("ANDROID_KEYSTORE_PATH") && file(System.getenv("ANDROID_KEYSTORE_PATH")).exists()) {
+                storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword System.getenv("ANDROID_KEY_PASSWORD")
@@ -91,7 +89,7 @@ function configureBuildGradle() {
       /buildTypes\s*\{\s*release\s*\{/,
       `${signingBlock}
         release {
-            if (hasReleaseSigning) {
+            if (System.getenv("ANDROID_KEYSTORE_PATH") && file(System.getenv("ANDROID_KEYSTORE_PATH")).exists()) {
                 signingConfig signingConfigs.release
             }`
     );
