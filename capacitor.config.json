@@ -1,0 +1,14 @@
+{
+  "appId": "com.mosaddaq.quranmajid",
+  "appName": "QURAN MAJID",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0B5D47",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}
