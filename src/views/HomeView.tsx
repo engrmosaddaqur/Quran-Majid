@@ -21,7 +21,10 @@ import {
   TOTAL_QURAN_AYAHS,
   formatNumber,
   getArabicFontClass,
+  getDisplayArabicText,
+  getDisplayAyahInfo,
 } from '../lib/catalog';
+import { getBengaliPronunciation } from '../lib/bnTranslit';
 import { t } from '../lib/i18n';
 import {
   calculateDistanceToKaabaKm,
@@ -49,6 +52,7 @@ export const HomeView: React.FC = () => {
     settings,
     progress,
     bookmarks,
+    bnTranslitMap,
     setActiveTab,
     setSearchOpen,
     openSurah,
@@ -59,7 +63,10 @@ export const HomeView: React.FC = () => {
 
   const tr = t(settings.uiLanguage);
   const now = useMemo(() => new Date(), []);
-  const hijri = useMemo(() => getHijriDateFormatted(now), [now]);
+  const hijri = useMemo(
+    () => getHijriDateFormatted(now, settings.uiLanguage),
+    [now, settings.uiLanguage]
+  );
 
   const prayer = useMemo(
     () =>
@@ -184,8 +191,16 @@ export const HomeView: React.FC = () => {
                   : 'সূচনা · The Opening'}
               </p>
               <p className="text-xs opacity-75 mt-2 tabular-nums">
-                Ayah {formatNumber(progress.lastAyahNumber, settings.uiLanguage)}
-                {lastSurah ? ` of ${formatNumber(lastSurah.versesCount, settings.uiLanguage)}` : ''}
+                {(() => {
+                  const lastInfo = getDisplayAyahInfo(
+                    progress.lastSurahId || 1,
+                    progress.lastAyahNumber || 1
+                  );
+                  if (lastInfo.isOpeningBismillah) return 'Bismillah';
+                  return `Ayah ${formatNumber(lastInfo.label, settings.uiLanguage)}${
+                    lastSurah ? ` of ${formatNumber(lastSurah.versesCount, settings.uiLanguage)}` : ''
+                  }`;
+                })()}
                 <span aria-hidden="true" className="mx-1.5">·</span>
                 {lastSurah?.revelationPlace === 'madinah' ? tr.madani : tr.makki}
                 {lastSurah ? ` · Page ${lastSurah.pages[0]}` : ''}
@@ -302,7 +317,7 @@ export const HomeView: React.FC = () => {
               };
               const fajrMin = parseMin(prayer.fajr);
               const ishaMin = parseMin(prayer.isha);
-              const curMin = now.getHours() * 60 + now.getMinutes();
+              const curMin = prayer.currentMinutes;
               const span = Math.max(1, ishaMin - fajrMin);
               const pct = Math.max(0, Math.min(100, ((curMin - fajrMin) / span) * 100));
               return (
@@ -449,9 +464,15 @@ export const HomeView: React.FC = () => {
           <div>
             <p className="text-xs font-medium tracking-wide text-[var(--qm-gold)]">{tr.dailyAyah}</p>
             <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--qm-ink)]">
-              {dailySurahMeta
-                ? `${dailySurahMeta.nameSimple} · Ayah ${dailyPick.ayah}`
-                : `Surah ${dailyPick.surah}:${dailyPick.ayah}`}
+              {(() => {
+                const dInfo = getDisplayAyahInfo(dailyPick.surah, dailyPick.ayah);
+                if (dailySurahMeta) {
+                  return dInfo.isOpeningBismillah
+                    ? `${dailySurahMeta.nameSimple} · Bismillah`
+                    : `${dailySurahMeta.nameSimple} · Ayah ${dInfo.label}`;
+                }
+                return `Surah ${dInfo.verseKeyLabel}`;
+              })()}
             </h3>
           </div>
           <div className="flex items-center gap-2">
@@ -481,11 +502,16 @@ export const HomeView: React.FC = () => {
           ) : dailyAyah ? (
             <div className="space-y-6">
               <p
-                className={`arabic-text ${getArabicFontClass(settings.arabicFont)} text-3xl sm:text-[2.6rem] leading-[2.3] text-center text-[var(--qm-ink)] max-w-4xl mx-auto`}
+                className={`arabic-text ${getArabicFontClass(settings.arabicFont)} text-3xl sm:text-[2.6rem] leading-[2.35] text-center text-[var(--qm-ink)] max-w-4xl mx-auto`}
                 lang="ar"
               >
-                {dailyAyah.textUthmani}
+                {getDisplayArabicText(dailyAyah, settings.arabicFont)}
               </p>
+              {settings.showTransliteration && (
+                <p className="font-bengali text-sm sm:text-base text-center text-[var(--qm-primary)] leading-relaxed max-w-3xl mx-auto">
+                  {getBengaliPronunciation(dailyAyah.verseKey, getDisplayArabicText(dailyAyah, settings.arabicFont), bnTranslitMap).text}
+                </p>
+              )}
               <IslamicDivider className="max-w-md mx-auto" />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
                 {dailyAyah.translationBn && (

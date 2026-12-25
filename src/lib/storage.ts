@@ -71,14 +71,28 @@ function safeWrite(key: string, value: unknown): void {
   }
 }
 
+
+
+const INDOPAK_MIGRATED_KEY = 'qm_indopak_default_v1';
+
 export const localStore = {
   loadSettings: (): AppSettings => {
+    const saved = safeRead<Partial<AppSettings>>(KEYS.settings, {});
     const merged: AppSettings = {
       ...DEFAULT_SETTINGS,
-      ...safeRead<Partial<AppSettings>>(KEYS.settings, {}),
+      ...saved,
     };
     if (merged.enEditionId === 'en.clear') {
       merged.enEditionId = 'en.sahih';
+    }
+    try {
+      if (!localStorage.getItem(INDOPAK_MIGRATED_KEY)) {
+        merged.arabicFont = 'indopak';
+        localStorage.setItem(INDOPAK_MIGRATED_KEY, '1');
+        safeWrite(KEYS.settings, merged);
+      }
+    } catch {
+      // ignore storage access issues
     }
     return merged;
   },

@@ -101,6 +101,7 @@ export interface PrayerSchedule {
   nextPrayer: { name: string; time: string; inMinutes: number };
   dateLabel: string;
   rawMinutes: Record<string, number>;
+  currentMinutes: number;
 }
 
 function julianDay(year: number, month: number, day: number): number {
@@ -159,7 +160,11 @@ export function calculatePrayerTimes(
       ? timezoneOffsetHours
       : -date.getTimezoneOffset() / 60;
   const method = PRAYER_METHODS[methodId] || PRAYER_METHODS.karachi;
-  const jd = julianDay(date.getFullYear(), date.getMonth() + 1, date.getDate()) - lng / (15 * 24);
+  const cityDate = new Date(date.getTime() + tz * 3600_000);
+  const cityYear = cityDate.getUTCFullYear();
+  const cityMonth = cityDate.getUTCMonth() + 1;
+  const cityDay = cityDate.getUTCDate();
+  const jd = julianDay(cityYear, cityMonth, cityDay) - lng / (15 * 24);
   const { decl, eqTime } = sunPosition(jd + 0.5);
 
   const dhuhrSolar = 12 + tz - lng / 15 - eqTime;
@@ -189,7 +194,7 @@ export function calculatePrayerTimes(
     Isha: toMin(isha),
   };
 
-  const nowMin = date.getHours() * 60 + date.getMinutes();
+  const nowMin = cityDate.getUTCHours() * 60 + cityDate.getUTCMinutes();
   const order = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
   let nextName = 'Fajr';
   let nextIn = rawMinutes.Fajr + 1440 - nowMin;
@@ -223,41 +228,160 @@ export function calculatePrayerTimes(
       ),
       inMinutes: nextIn,
     },
-    dateLabel: date.toLocaleDateString('en-US', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    }),
+    dateLabel: new Date(Date.UTC(cityYear, cityMonth - 1, cityDay, 12, 0, 0)).toLocaleDateString(
+      'en-US',
+      {
+        timeZone: 'UTC',
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      }
+    ),
     rawMinutes,
+    currentMinutes: nowMin,
   };
 }
 
-export function getHijriDateFormatted(date: Date): {
+const HIJRI_MONTHS_EN = [
+  'Muharram',
+  'Safar',
+  "Rabi' al-Awwal",
+  "Rabi' al-Thani",
+  'Jumada al-Ula',
+  'Jumada al-Thani',
+  'Rajab',
+  "Sha'ban",
+  'Ramadan',
+  'Shawwal',
+  "Dhu al-Qi'dah",
+  'Dhu al-Hijjah',
+];
+
+const HIJRI_MONTHS_BN = [
+  'মুহাররম',
+  'সফর',
+  'রবিউল আউয়াল',
+  'রবিউস সানি',
+  'জমাদিউল আউয়াল',
+  'জমাদিউস সানি',
+  'রজব',
+  'শাবান',
+  'রমজান',
+  'শাওয়াল',
+  'জিলকদ',
+  'জিলহজ',
+];
+
+const HIJRI_MONTHS_AR = [
+  'محرم',
+  'صفر',
+  'ربيع الأول',
+  'ربيع الآخر',
+  'جمادى الأولى',
+  'جمادى الآخرة',
+  'رجب',
+  'شعبان',
+  'رمضان',
+  'شوال',
+  'ذو القعدة',
+  'ذو الحجة',
+];
+
+export function toBnDigits(val: number | string): string {
+  const map = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  return String(val).replace(/\d/g, (d) => map[Number(d)]);
+}
+
+export function toArDigits(val: number | string): string {
+  const map = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return String(val).replace(/\d/g, (d) => map[Number(d)]);
+}
+
+/** Pure mathematical tabular Islamic (Kuwaiti) fallback if Intl lacks Hijri support */
+function gregorianToHijriFallback(date: Date): { day: number; month: number; year: number } {
+  let d = date.getDate();
+  let m = date.getMonth() + 1;
+  let y = date.getFullYear();
+  let jd =
+    Math.floor((1461 * (y + 4800 + Math.floor((m - 14) / 12))) / 4) +
+    Math.floor((367 * (m - 2 - 12 * Math.floor((m - 14) / 12))) / 12) -
+    Math.floor((3 * Math.floor((y + 4900 + Math.floor((m - 14) / 12)) / 100)) / 4) +
+    d -
+    32075;
+  let l = jd - 1948440 + 10632;
+  const n = Math.floor((l - 1) / 10631);
+  l = l - 10631 * n + 354;
+  const j =
+    Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719) +
+    Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
+  l =
+    l -
+    Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) -
+    Math.floor(j / 16) * Math.floor((15238 * j) / 43) +
+    29;
+  const hMonth = Math.floor((24 * l) / 709);
+  const hDay = l - Math.floor((709 * hMonth) / 24);
+  const hYear = 30 * n + j - 30;
+  return { day: hDay, month: hMonth, year: hYear };
+}
+
+export function getNumericHijriParts(date: Date): { day: number; month: number; year: number } {
+  for (const cal of ['islamic-umalqura', 'islamic-civil', 'islamic']) {
+    try {
+      const fmt = new Intl.DateTimeFormat(`en-u-ca-${cal}-nu-latn`, {
+        day: 'numeric',
+        month: 'numeric',
+        year: 'numeric',
+      });
+      const parts = fmt.formatToParts(date);
+      const day = Number(parts.find((p) => p.type === 'day')?.value);
+      const month = Number(parts.find((p) => p.type === 'month')?.value);
+      const year = Number(parts.find((p) => p.type === 'year')?.value);
+      if (day >= 1 && day <= 30 && month >= 1 && month <= 12 && year >= 1300 && year <= 1700) {
+        return { day, month, year };
+      }
+    } catch {
+      // try next calendar identifier
+    }
+  }
+  return gregorianToHijriFallback(date);
+}
+
+export function getHijriDateFormatted(
+  date: Date,
+  lang: 'en' | 'bn' | 'ar' = 'en'
+): {
   formatted: string;
   day: string;
   month: string;
   year: string;
   gregorian: string;
 } {
-  let formatted = '';
-  let day = '';
-  let month = '';
-  let year = '';
-  try {
-    const fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-    formatted = fmt.format(date);
-    const parts = fmt.formatToParts(date);
-    day = parts.find((p) => p.type === 'day')?.value ?? '';
-    month = parts.find((p) => p.type === 'month')?.value ?? '';
-    year = parts.find((p) => p.type === 'year')?.value ?? '';
-  } catch {
-    formatted = date.toDateString();
+  const { day: dNum, month: mNum, year: yNum } = getNumericHijriParts(date);
+  const idx = Math.max(0, Math.min(11, mNum - 1));
+
+  const monthEn = HIJRI_MONTHS_EN[idx];
+  const monthBn = HIJRI_MONTHS_BN[idx];
+  const monthAr = HIJRI_MONTHS_AR[idx];
+
+  let formatted = `${dNum} ${monthEn} ${yNum} AH`;
+  let day = String(dNum);
+  let month = monthEn;
+  let year = String(yNum);
+
+  if (lang === 'bn') {
+    day = toBnDigits(dNum);
+    month = monthBn;
+    year = toBnDigits(yNum);
+    formatted = `${day} ${month} ${year} হিজরি`;
+  } else if (lang === 'ar') {
+    day = toArDigits(dNum);
+    month = monthAr;
+    year = toArDigits(yNum);
+    formatted = `${day} ${month} ${year} هـ`;
   }
+
   const gregorian = date.toLocaleDateString('en-US', {
     weekday: 'long',
     day: 'numeric',

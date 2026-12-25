@@ -2,6 +2,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import {
   DEFAULT_SETTINGS,
   RECITERS,
+  getDisplayArabicText,
+  getDisplayAyahInfo,
   getTodayISO,
 } from '../lib/catalog';
 import { offlineDB } from '../lib/db';
@@ -300,6 +302,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       let added = false;
       setBookmarks((prev) => {
         const exists = prev.find((b) => b.verseKey === ayah.verseKey);
+        const trimWordBoundary = (str: string, maxLen: number) => {
+          const clean = str.trim();
+          if (clean.length <= maxLen) return clean;
+          const cut = clean.slice(0, maxLen);
+          const lastSpace = cut.lastIndexOf(' ');
+          return (lastSpace > 20 ? cut.slice(0, lastSpace) : cut).trim() + '…';
+        };
+        const rawAr = getDisplayArabicText(ayah, settings.arabicFont);
         const next = exists
           ? prev.filter((b) => b.verseKey !== ayah.verseKey)
           : [
@@ -309,8 +319,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 surahId: ayah.surahId,
                 ayahNumber: ayah.ayahNumber,
                 folderId,
-                snippetAr: ayah.textUthmani.slice(0, 110),
-                snippetTr: (ayah.translationBn || ayah.translationEn).slice(0, 140),
+                snippetAr: trimWordBoundary(rawAr, 160),
+                snippetTr: trimWordBoundary(ayah.translationBn || ayah.translationEn, 160),
                 createdAt: Date.now(),
               },
               ...prev,
@@ -319,10 +329,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         localStore.saveBookmarks(next);
         return next;
       });
-      showToast(added ? `Bookmarked ${ayah.verseKey}` : `Removed bookmark ${ayah.verseKey}`);
+      const label = getDisplayAyahInfo(ayah.surahId, ayah.ayahNumber).verseKeyLabel;
+      showToast(added ? `Bookmarked ${label}` : `Removed bookmark ${label}`);
       return added;
     },
-    [showToast]
+    [showToast, settings.arabicFont]
   );
 
   const isBookmarked = useCallback(
@@ -604,8 +615,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if ('mediaSession' in navigator) {
           const surahMeta = surahsRef.current.find((s) => s.id === surahId);
           const reciterMeta = RECITERS.find((r) => r.id === reciterId);
+          const disp = getDisplayAyahInfo(surahId, ayahNumber);
           navigator.mediaSession.metadata = new MediaMetadata({
-            title: surahMeta ? `${surahMeta.nameSimple} · Ayah ${ayahNumber}` : `Surah ${surahId}:${ayahNumber}`,
+            title: surahMeta
+              ? `${surahMeta.nameSimple} · ${disp.isOpeningBismillah ? 'Bismillah' : `Ayah ${disp.label}`}`
+              : `Surah ${disp.verseKeyLabel}`,
             artist: reciterMeta?.name || 'Quran Recitation',
             album: 'QURAN MAJID',
           });

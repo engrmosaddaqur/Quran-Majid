@@ -8,7 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { RECITERS } from '../lib/catalog';
+import { RECITERS, getDisplayAyahInfo } from '../lib/catalog';
 import { WaveformBars } from './Ornaments';
 
 function formatClock(sec: number): string {
@@ -59,7 +59,12 @@ export const MiniAudioPlayer: React.FC = () => {
         >
           <p className="text-sm font-semibold text-[var(--qm-ink)] truncate">
             {surah ? surah.nameSimple : `Surah ${audio.surahId}`}
-            {audio.ayahNumber > 0 ? ` · Ayah ${audio.ayahNumber}` : ' · Full Surah'}
+            {audio.ayahNumber > 0
+              ? (() => {
+                  const info = getDisplayAyahInfo(audio.surahId, audio.ayahNumber);
+                  return info.isOpeningBismillah ? ' · Bismillah' : ` · Ayah ${info.label}`;
+                })()
+              : ' · Full Surah'}
           </p>
           <p className="text-xs text-[var(--qm-ink-muted)] truncate">
             {audio.error ? audio.error : reciter?.name || 'Verified Reciter'}

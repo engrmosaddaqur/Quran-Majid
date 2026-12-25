@@ -9,7 +9,7 @@ export type AppTab =
 
 export type UILanguage = 'en' | 'bn' | 'ar';
 export type ReadingTheme = 'light' | 'dark' | 'sepia';
-export type ArabicFont = 'uthmani' | 'amiri' | 'scheherazade';
+export type ArabicFont = 'indopak' | 'uthmani' | 'amiri' | 'scheherazade';
 export type LanguageDisplayMode = 'ar' | 'ar-bn' | 'ar-en' | 'ar-bn-en';
 export type ReaderLayoutMode = 'verse' | 'mushaf' | 'page';
 export type HighlightColor = 'emerald' | 'gold' | 'teal';
@@ -54,6 +54,7 @@ export interface AyahData {
   globalAyahId: number;
   verseKey: string; // e.g., "1:1"
   textUthmani: string;
+  textIndopak?: string;
   translationBn: string;
   translationEn: string;
   transliterationEn: string;

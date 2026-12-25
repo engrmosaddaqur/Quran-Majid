@@ -276,7 +276,7 @@ export const PRESET_CITIES: PrayerLocation[] = [
 export const DEFAULT_SETTINGS: AppSettings = {
   uiLanguage: 'en',
   theme: 'light',
-  arabicFont: 'uthmani',
+  arabicFont: 'indopak',
   arabicFontSize: 30,
   bengaliFontSize: 17,
   englishFontSize: 15,
@@ -318,9 +318,96 @@ export function formatNumber(n: number | string, lang: 'en' | 'bn' | 'ar'): stri
 }
 
 export function getArabicFontClass(font: AppSettings['arabicFont']): string {
+  if (font === 'indopak') return 'font-quran-indopak';
   if (font === 'amiri') return 'font-quran-amiri';
   if (font === 'scheherazade') return 'font-quran-scheherazade';
   return 'font-quran-uthmani';
+}
+
+export function getDisplayArabicText(
+  ayah: { textUthmani: string; textIndopak?: string },
+  font: AppSettings['arabicFont']
+): string {
+  if (font === 'indopak' && ayah.textIndopak) return ayah.textIndopak;
+  return ayah.textUthmani;
+}
+
+export interface DisplayAyahInfo {
+  isOpeningBismillah: boolean;
+  label: string;
+  arabicLabel: string;
+  shortNum: number;
+  isCombined67: boolean;
+  verseKeyLabel: string;
+}
+
+/**
+ * Display ayah numbering matching the Indo-Pak / Hanafi Mushaf convention where
+ * Bismillah is an unnumbered opening invocation across all Surahs:
+ * - Surahs 2–114: unchanged (already start at 1 after Bismillah; Surah 9 has no Bismillah).
+ * - Surah 1 (Al-Fatihah):
+ *   - API 1:1 (Bismillah) → unnumbered opening invocation
+ *   - API 1:2..1:6 → Ayah 1..5 (verseKeyLabel "1:1".."1:5")
+ *   - API 1:7 → Ayah 6–7 (verseKeyLabel "1:6–7", both ayahs combined in Hafs API)
+ * Canonical API keys (`ayah.ayahNumber` / `ayah.verseKey`) remain untouched for audio,
+ * Tafsir, bookmarks, notes, highlights, and offline storage integrity.
+ */
+export function getDisplayAyahInfo(surahId: number, ayahNumber: number): DisplayAyahInfo {
+  if (surahId === 1) {
+    if (ayahNumber === 1) {
+      return {
+        isOpeningBismillah: true,
+        label: '',
+        arabicLabel: '',
+        shortNum: 0,
+        isCombined67: false,
+        verseKeyLabel: 'Bismillah',
+      };
+    }
+    if (ayahNumber === 7) {
+      return {
+        isOpeningBismillah: false,
+        label: '6–7',
+        arabicLabel: `${toArabicDigits(6)}–${toArabicDigits(7)}`,
+        shortNum: 6,
+        isCombined67: true,
+        verseKeyLabel: '1:6–7',
+      };
+    }
+    const n = Math.max(1, ayahNumber - 1);
+    return {
+      isOpeningBismillah: false,
+      label: String(n),
+      arabicLabel: toArabicDigits(n),
+      shortNum: n,
+      isCombined67: false,
+      verseKeyLabel: `1:${n}`,
+    };
+  }
+  return {
+    isOpeningBismillah: false,
+    label: String(ayahNumber),
+    arabicLabel: toArabicDigits(ayahNumber),
+    shortNum: ayahNumber,
+    isCombined67: false,
+    verseKeyLabel: `${surahId}:${ayahNumber}`,
+  };
+}
+
+/**
+ * Locate the classical Indo-Pak / Hanafi ayah-6 pause after "عَلَيْهِمْ" inside
+ * canonical Hafs Surah 1:7 solely for rendering inline markers (٦) and (٧) in
+ * continuous Mushaf view without altering any underlying Arabic text string.
+ */
+export function splitFatihahLastAyahForMushaf(text: string): [string, string] | null {
+  if (!text) return null;
+  const idx = text.indexOf('غَ');
+  if (idx > 0) {
+    const first = text.slice(0, idx).trim();
+    const second = text.slice(idx).trim();
+    if (first && second) return [first, second];
+  }
+  return null;
 }
 
 export function getTodayISO(): string {

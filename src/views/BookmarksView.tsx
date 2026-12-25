@@ -9,7 +9,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { TOTAL_MUSHAF_PAGES, TOTAL_QURAN_AYAHS } from '../lib/catalog';
+import {
+  TOTAL_MUSHAF_PAGES,
+  TOTAL_QURAN_AYAHS,
+  getArabicFontClass,
+  getDisplayAyahInfo,
+} from '../lib/catalog';
 import { CircularProgressRing } from '../components/Ornaments';
 
 export const BookmarksView: React.FC = () => {
@@ -24,6 +29,7 @@ export const BookmarksView: React.FC = () => {
     deleteNote,
     highlights,
     progress,
+    settings,
     updateDailyGoal,
     toggleCompletedJuz,
     updateKhatamPlan,
@@ -34,6 +40,7 @@ export const BookmarksView: React.FC = () => {
   const [tab, setTab] = useState<'bookmarks' | 'notes' | 'routine'>('bookmarks');
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
   const [newFolderName, setNewFolderName] = useState('');
+  const [goalDraft, setGoalDraft] = useState<string | null>(null);
 
   const filteredBookmarks = useMemo(
     () =>
@@ -211,7 +218,10 @@ export const BookmarksView: React.FC = () => {
                           {s?.nameSimple || `Surah ${r.surahId}`}
                         </span>
                         <span className="text-[var(--qm-ink-muted)] tabular-nums">
-                          Ayah {r.ayahNumber}
+                          {(() => {
+                            const rInfo = getDisplayAyahInfo(r.surahId, r.ayahNumber);
+                            return rInfo.isOpeningBismillah ? 'Bismillah' : `Ayah ${rInfo.label}`;
+                          })()}
                         </span>
                       </button>
                     );
@@ -243,7 +253,7 @@ export const BookmarksView: React.FC = () => {
                         onClick={() => openSurah(bm.surahId, bm.ayahNumber)}
                         className="text-sm font-semibold text-[var(--qm-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer tabular-nums"
                       >
-                        {s?.nameSimple || `Surah ${bm.surahId}`} ({bm.verseKey})
+                        {s?.nameSimple || `Surah ${bm.surahId}`} ({getDisplayAyahInfo(bm.surahId, bm.ayahNumber).verseKeyLabel})
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                       <select
@@ -258,7 +268,10 @@ export const BookmarksView: React.FC = () => {
                         ))}
                       </select>
                     </div>
-                    <p className="arabic-text font-quran-uthmani text-2xl text-right text-[var(--qm-ink)] leading-relaxed">
+                    <p
+                      className={`arabic-text ${getArabicFontClass(settings.arabicFont)} text-2xl text-right text-[var(--qm-ink)] leading-relaxed`}
+                      lang="ar"
+                    >
                       {bm.snippetAr}
                     </p>
                     <p className="font-bengali text-sm text-[var(--qm-ink-muted)] leading-relaxed">
@@ -290,7 +303,7 @@ export const BookmarksView: React.FC = () => {
                             : 'var(--qm-hl-teal)',
                       }}
                     >
-                      {hl.verseKey}
+                      {getDisplayAyahInfo(hl.surahId, hl.ayahNumber).verseKeyLabel}
                     </button>
                   ))}
                 </div>
@@ -323,7 +336,7 @@ export const BookmarksView: React.FC = () => {
                       onClick={() => openSurah(n.surahId, n.ayahNumber)}
                       className="text-sm font-semibold text-[var(--qm-primary)] hover:underline tabular-nums cursor-pointer"
                     >
-                      {s?.nameSimple || `Surah ${n.surahId}`} · {n.verseKey}
+                      {s?.nameSimple || `Surah ${n.surahId}`} · {getDisplayAyahInfo(n.surahId, n.ayahNumber).verseKeyLabel}
                     </button>
                     <button
                       onClick={() => deleteNote(n.verseKey)}
@@ -370,8 +383,26 @@ export const BookmarksView: React.FC = () => {
                   type="number"
                   min={1}
                   max={500}
-                  value={progress.dailyGoalAyahs}
-                  onChange={(e) => updateDailyGoal(Number(e.target.value) || 10)}
+                  value={goalDraft ?? String(progress.dailyGoalAyahs)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setGoalDraft(val);
+                    const parsed = Number(val);
+                    if (val !== '' && Number.isFinite(parsed) && parsed >= 1) {
+                      updateDailyGoal(Math.min(500, Math.round(parsed)));
+                    }
+                  }}
+                  onBlur={() => {
+                    const parsed = Number(goalDraft);
+                    if (goalDraft !== null) {
+                      updateDailyGoal(
+                        Number.isFinite(parsed) && parsed >= 1
+                          ? Math.min(500, Math.round(parsed))
+                          : progress.dailyGoalAyahs
+                      );
+                    }
+                    setGoalDraft(null);
+                  }}
                   className="w-20 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 text-sm tabular-nums text-center shrink-0"
                   aria-label="Daily ayah target"
                 />

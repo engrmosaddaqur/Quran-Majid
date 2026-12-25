@@ -183,7 +183,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Non-intrusive Offline Notice */}
       {!isOnline && (
-        <div className="fixed bottom-18 md:bottom-5 left-4 z-50 inline-flex items-center gap-2 rounded-lg border border-[var(--qm-gold)]/40 bg-[var(--qm-surface)] px-3 py-2 text-xs font-medium text-[var(--qm-ink)] shadow-lg">
+        <div
+          className={`fixed left-4 z-50 inline-flex items-center gap-2 rounded-lg border border-[var(--qm-gold)]/40 bg-[var(--qm-surface)] px-3 py-2 text-xs font-medium text-[var(--qm-ink)] shadow-lg ${
+            hasMiniPlayer ? 'bottom-34 md:bottom-20' : 'bottom-18 md:bottom-5'
+          }`}
+        >
           <WifiOff className="w-3.5 h-3.5 text-[var(--qm-gold)]" />
           Offline Mode — reading from local cache
         </div>
@@ -193,7 +197,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-6 right-4 z-50 rounded-lg bg-[var(--qm-ink)] text-[var(--qm-bg)] px-4 py-2.5 text-xs font-medium shadow-lg"
+          className={`fixed right-4 z-50 rounded-lg bg-[var(--qm-ink)] text-[var(--qm-bg)] px-4 py-2.5 text-xs font-medium shadow-lg ${
+            hasMiniPlayer ? 'bottom-36 md:bottom-21' : 'bottom-20 md:bottom-6'
+          }`}
         >
           {toastMessage}
         </div>

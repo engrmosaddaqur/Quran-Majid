@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { getArabicFontClass, getDisplayAyahInfo } from '../lib/catalog';
 import { searchQuranVerses, type SearchMatch } from '../lib/quranApi';
 
 export const SearchModal: React.FC = () => {
@@ -23,6 +24,7 @@ export const SearchModal: React.FC = () => {
     clearSearchHistory,
     savedSearch,
     toggleSavedSearch,
+    settings,
   } = useApp();
 
   const [query, setQuery] = useState('');
@@ -296,7 +298,7 @@ export const SearchModal: React.FC = () => {
                           }}
                           className="text-xs font-semibold text-[var(--qm-primary)] hover:underline cursor-pointer tabular-nums"
                         >
-                          {sMeta?.nameSimple || `Surah ${m.surahId}`} · {m.verseKey}
+                          {sMeta?.nameSimple || `Surah ${m.surahId}`} · {getDisplayAyahInfo(m.surahId, m.ayahNumber).verseKeyLabel}
                         </button>
                         <div className="flex items-center gap-2 text-[11px] text-[var(--qm-ink-muted)]">
                           <span>{m.source === 'offline' ? 'Cached' : m.edition}</span>
@@ -326,7 +328,7 @@ export const SearchModal: React.FC = () => {
                         }}
                         className={`w-full text-sm leading-relaxed text-[var(--qm-ink)] cursor-pointer ${
                           m.edition.startsWith('quran-')
-                            ? 'arabic-text font-quran-uthmani text-xl text-right'
+                            ? `arabic-text ${getArabicFontClass(settings.arabicFont)} text-xl text-right`
                             : m.edition.startsWith('bn')
                             ? 'text-left font-bengali'
                             : 'text-left'
@@ -386,7 +388,7 @@ export const SearchModal: React.FC = () => {
                         className="w-full p-3 rounded-xl border border-[var(--qm-border)] hover:bg-[var(--qm-surface-alt)] text-left cursor-pointer"
                       >
                         <p className="text-xs font-semibold text-[var(--qm-primary)] tabular-nums">
-                          {s.verseKey}
+                          {getDisplayAyahInfo(s.surahId, s.ayahNumber).verseKeyLabel}
                         </p>
                         <p className="text-xs text-[var(--qm-ink-muted)] line-clamp-2 mt-0.5">
                           {s.text}

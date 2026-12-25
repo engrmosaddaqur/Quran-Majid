@@ -227,6 +227,7 @@ export const SettingsView: React.FC = () => {
               onChange={(e) => updateSettings({ arabicFont: e.target.value as ArabicFont })}
               className="w-full rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-3 py-2 text-xs"
             >
+              <option value="indopak">Indo-Pak / Hafezi (হাতে লেখা নাস্তালিক-নাসখ)</option>
               <option value="uthmani">Amiri Quran (Uthmani)</option>
               <option value="amiri">Amiri Classical</option>
               <option value="scheherazade">Scheherazade New</option>
@@ -298,13 +299,16 @@ export const SettingsView: React.FC = () => {
                 <span>Daily reminder</span>
               </label>
               {settings.remindersEnabled && (
-                <input
-                  type="time"
-                  value={settings.reminderTime}
-                  onChange={(e) => updateSettings({ reminderTime: e.target.value })}
-                  className="rounded border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2 py-0.5 text-xs tabular-nums"
-                  aria-label="Daily reminder time"
-                />
+                <>
+                  <input
+                    type="time"
+                    value={settings.reminderTime}
+                    onChange={(e) => updateSettings({ reminderTime: e.target.value })}
+                    className="rounded border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2 py-0.5 text-xs tabular-nums"
+                    aria-label="Daily reminder time"
+                  />
+                  <span className="text-[11px] text-[var(--qm-ink-muted)]">(saved preference)</span>
+                </>
               )}
             </div>
           </div>
@@ -373,11 +377,11 @@ export const SettingsView: React.FC = () => {
           Verified Bengali Transliteration Dataset (Optional Import)
         </h2>
         <p className="text-xs text-[var(--qm-ink-muted)] leading-relaxed">
-          QURAN MAJID never uses AI to generate or guess Bengali pronunciation. Verified Latin
-          transliteration is enabled by default. If you possess a scholar-reviewed Bengali-script
-          transliteration JSON (formatted as{' '}
+          Bengali pronunciation (বাংলা উচ্চারণ) is displayed by default using a deterministic,
+          rule-based phonetic mapping from verified Arabic diacritics (never AI-generated). If you
+          possess a scholar-reviewed Bengali-script transliteration JSON (formatted as{' '}
           <code className="text-[var(--qm-ink)]">{`{"1:1": "বিসমিল্লাহির..."}`}</code>), import it
-          here to store locally offline.
+          here to override the built-in guide offline.
         </p>
         <div className="flex flex-wrap items-center gap-2.5 pt-1">
           <input
@@ -495,10 +499,12 @@ export const SettingsView: React.FC = () => {
           Quran reader. Location and compass permissions are requested only when you tap GPS or Live Sensor.
         </p>
         <p>
-          <strong className="text-[var(--qm-ink)]">Verified Content Sources:</strong> Uthmani Arabic,
-          Juz/Page mappings, word-by-word meanings (BN/EN), and Bengali/English translations via{' '}
+          <strong className="text-[var(--qm-ink)]">Verified Content Sources:</strong> Indo-Pak
+          (Hanafi Nastaleeq) &amp; Uthmani Arabic, Juz/Page mappings, word-by-word meanings (BN/EN),
+          and Bengali/English translations via{' '}
           <span className="text-[var(--qm-ink)]">Quran.com API v4</span> and{' '}
-          <span className="text-[var(--qm-ink)]">AlQuran.cloud API (Tanzil standard)</span>. Tafsir
+          <span className="text-[var(--qm-ink)]">AlQuran.cloud API (Tanzil standard)</span>.
+          Indo-Pak font hosted by <span className="text-[var(--qm-ink)]">Tarteel / QUL</span>. Tafsir
           and Asbab al-Nuzul via <span className="text-[var(--qm-ink)]">spa5k/tafsir_api</span>. Audio
           streams via <span className="text-[var(--qm-ink)]">QuranCDN / QuranicAudio</span>.
         </p>

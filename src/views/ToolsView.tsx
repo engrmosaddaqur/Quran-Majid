@@ -10,6 +10,9 @@ import {
   compassDirectionLabel,
   formatMinutesDelta,
   getHijriDateFormatted,
+  getNumericHijriParts,
+  toArDigits,
+  toBnDigits,
 } from '../lib/islamicTools';
 import type { AsrSchool, PrayerCalcMethod } from '../types/quran';
 
@@ -20,7 +23,10 @@ export const ToolsView: React.FC = () => {
   const [compassActive, setCompassActive] = useState(false);
 
   const now = useMemo(() => new Date(), []);
-  const hijri = useMemo(() => getHijriDateFormatted(now), [now]);
+  const hijri = useMemo(
+    () => getHijriDateFormatted(now, settings.uiLanguage),
+    [now, settings.uiLanguage]
+  );
 
   const schedule = useMemo(
     () =>
@@ -52,22 +58,22 @@ export const ToolsView: React.FC = () => {
     const totalDays = new Date(year, month + 1, 0).getDate();
     const cells: Array<{ gDay: number; hDay: string; isToday: boolean } | null> = [];
     for (let i = 0; i < firstDay; i++) cells.push(null);
-    let hFmt: Intl.DateTimeFormat | null = null;
-    try {
-      hFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric' });
-    } catch {
-      hFmt = null;
-    }
     for (let d = 1; d <= totalDays; d++) {
       const date = new Date(year, month, d);
-      const hDay = hFmt ? hFmt.format(date) : '';
+      const { day: hNum } = getNumericHijriParts(date);
+      const hDay =
+        settings.uiLanguage === 'bn'
+          ? toBnDigits(hNum)
+          : settings.uiLanguage === 'ar'
+          ? toArDigits(hNum)
+          : String(hNum);
       cells.push({ gDay: d, hDay, isToday: d === now.getDate() });
     }
     return {
       monthTitle: now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
       cells,
     };
-  }, [now]);
+  }, [now, settings.uiLanguage]);
 
   const requestGPS = () => {
     if (!navigator.geolocation) {
@@ -99,16 +105,28 @@ export const ToolsView: React.FC = () => {
 
   useEffect(() => {
     if (!compassActive) return;
+    let hasAbsolute = false;
+    const handleAbsolute = (e: Event) => {
+      const de = e as DeviceOrientationEvent;
+      if (typeof de.alpha === 'number') {
+        hasAbsolute = true;
+        setDeviceHeading((360 - de.alpha) % 360);
+      }
+    };
     const handler = (e: DeviceOrientationEvent) => {
       const ext = e as DeviceOrientationEvent & { webkitCompassHeading?: number };
       if (typeof ext.webkitCompassHeading === 'number') {
         setDeviceHeading(ext.webkitCompassHeading);
-      } else if (typeof e.alpha === 'number') {
+      } else if (!hasAbsolute && typeof e.alpha === 'number') {
         setDeviceHeading((360 - e.alpha) % 360);
       }
     };
+    window.addEventListener('deviceorientationabsolute', handleAbsolute, true);
     window.addEventListener('deviceorientation', handler, true);
-    return () => window.removeEventListener('deviceorientation', handler, true);
+    return () => {
+      window.removeEventListener('deviceorientationabsolute', handleAbsolute, true);
+      window.removeEventListener('deviceorientation', handler, true);
+    };
   }, [compassActive]);
 
   const enableCompass = async () => {
@@ -288,7 +306,7 @@ export const ToolsView: React.FC = () => {
             };
             const fajrMin = parseMin(schedule.fajr);
             const ishaMin = parseMin(schedule.isha);
-            const curMin = now.getHours() * 60 + now.getMinutes();
+            const curMin = schedule.currentMinutes;
             const span = Math.max(1, ishaMin - fajrMin);
             const pct = Math.max(0, Math.min(100, ((curMin - fajrMin) / span) * 100));
             return (

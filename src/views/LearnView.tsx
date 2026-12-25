@@ -9,7 +9,13 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { TAFSIR_EDITIONS, getArabicFontClass } from '../lib/catalog';
+import {
+  TAFSIR_EDITIONS,
+  getArabicFontClass,
+  getDisplayArabicText,
+  getDisplayAyahInfo,
+} from '../lib/catalog';
+import { getBengaliPronunciation, latinTranslitToBengali } from '../lib/bnTranslit';
 import {
   fetchSurahAyahs,
   fetchSurahTafsir,
@@ -24,6 +30,7 @@ export const LearnView: React.FC = () => {
     learnTarget,
     settings,
     updateSettings,
+    bnTranslitMap,
     favoriteWords,
     toggleFavoriteWord,
     isFavoriteWord,
@@ -165,11 +172,14 @@ export const LearnView: React.FC = () => {
               onChange={(e) => setAyahNum(Number(e.target.value))}
               className="w-full rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-3 py-2 text-sm tabular-nums text-[var(--qm-ink)]"
             >
-              {Array.from({ length: activeSurah?.versesCount || 7 }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  Ayah {n}
-                </option>
-              ))}
+              {Array.from({ length: activeSurah?.versesCount || 7 }, (_, i) => i + 1).map((n) => {
+                const info = getDisplayAyahInfo(surahId, n);
+                return (
+                  <option key={n} value={n}>
+                    {info.isOpeningBismillah ? 'Bismillah' : `Ayah ${info.label}`}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -229,7 +239,7 @@ export const LearnView: React.FC = () => {
             <div className="relative z-10 space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-semibold text-[var(--qm-gold)] tabular-nums">
-                  {activeSurah?.nameSimple} · {currentAyah.verseKey}
+                  {activeSurah?.nameSimple} · {getDisplayAyahInfo(currentAyah.surahId, currentAyah.ayahNumber).verseKeyLabel}
                 </p>
                 <div className="flex items-center gap-2">
                   <button
@@ -248,8 +258,18 @@ export const LearnView: React.FC = () => {
               </div>
 
               <p className={`arabic-text ${arabicFontClass} text-3xl sm:text-4xl text-right leading-[2.35] text-[var(--qm-ink)]`} lang="ar">
-                {currentAyah.textUthmani}
+                {getDisplayArabicText(currentAyah, settings.arabicFont)}
               </p>
+              {settings.showTransliteration && (
+                <p className="font-bengali text-sm text-[var(--qm-primary)] leading-relaxed">
+                  উচ্চারণ:{' '}
+                  {getBengaliPronunciation(
+                    currentAyah.verseKey,
+                    getDisplayArabicText(currentAyah, settings.arabicFont),
+                    bnTranslitMap
+                  ).text}
+                </p>
+              )}
               <IslamicDivider />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                 <p className="font-bengali text-[var(--qm-ink)] leading-relaxed">{currentAyah.translationBn}</p>
@@ -318,7 +338,9 @@ export const LearnView: React.FC = () => {
 
                     <div className="space-y-0.5" dir="ltr">
                       {w.transliteration && (
-                        <p className="text-[11px] italic text-[var(--qm-primary)]">{w.transliteration}</p>
+                        <p className="font-bengali text-[11px] font-medium text-[var(--qm-primary)]">
+                          {latinTranslitToBengali(w.transliteration)}
+                        </p>
                       )}
                       {w.meaningBn && (
                         <p className="font-bengali text-xs font-medium text-[var(--qm-ink)]">
@@ -349,7 +371,7 @@ export const LearnView: React.FC = () => {
             <div className="relative z-10 space-y-4">
               <div className="flex items-center justify-between gap-2 text-xs text-[var(--qm-ink-muted)]">
                 <span className="font-semibold text-[var(--qm-gold)] tabular-nums">
-                  Quran Text · {activeSurah?.nameSimple} ({currentAyah.verseKey})
+                  Quran Text · {activeSurah?.nameSimple} ({getDisplayAyahInfo(currentAyah.surahId, currentAyah.ayahNumber).verseKeyLabel})
                 </span>
                 <button
                   onClick={() => openSurah(currentAyah.surahId, currentAyah.ayahNumber)}
@@ -359,8 +381,18 @@ export const LearnView: React.FC = () => {
                 </button>
               </div>
               <p className={`arabic-text ${arabicFontClass} text-3xl sm:text-4xl text-right leading-[2.35] text-[var(--qm-ink)]`} lang="ar">
-                {currentAyah.textUthmani}
+                {getDisplayArabicText(currentAyah, settings.arabicFont)}
               </p>
+              {settings.showTransliteration && (
+                <p className="font-bengali text-sm text-[var(--qm-primary)] leading-relaxed">
+                  উচ্চারণ:{' '}
+                  {getBengaliPronunciation(
+                    currentAyah.verseKey,
+                    getDisplayArabicText(currentAyah, settings.arabicFont),
+                    bnTranslitMap
+                  ).text}
+                </p>
+              )}
               <IslamicDivider />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                 <div>
@@ -456,7 +488,7 @@ export const LearnView: React.FC = () => {
                 <div key={w.id} className="rounded-xl qm-card qm-card-interactive p-5 flex items-center justify-between gap-4">
                   <div className="space-y-1 min-w-0">
                     <p className="text-[11px] font-semibold text-[var(--qm-primary)] tabular-nums">
-                      {w.verseKey}
+                      {getDisplayAyahInfo(w.surahId, w.ayahNumber).verseKeyLabel}
                     </p>
                     <p className="font-bengali text-sm font-semibold text-[var(--qm-ink)] truncate">
                       {w.meaningBn}

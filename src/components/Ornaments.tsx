@@ -29,15 +29,18 @@ export const BrandStarMark: React.FC<{ className?: string }> = ({ className = 'w
   </svg>
 );
 
-export const AyahMedallion: React.FC<{ number: number; size?: 'sm' | 'md' }> = ({
-  number,
-  size = 'md',
-}) => {
+export const AyahMedallion: React.FC<{
+  number: number;
+  label?: string;
+  size?: 'sm' | 'md';
+}> = ({ number, label, size = 'md' }) => {
   const dim = size === 'sm' ? 'w-9 h-9 text-[11px]' : 'w-11 h-11 text-xs';
+  const text = label ?? toArabicDigits(number);
+  const compact = text.length >= 3;
   return (
     <span
       className={`relative inline-flex items-center justify-center shrink-0 ${dim} select-none`}
-      aria-label={`Ayah ${number}`}
+      aria-label={`Ayah ${label ?? number}`}
     >
       <svg
         viewBox="0 0 48 48"
@@ -53,8 +56,12 @@ export const AyahMedallion: React.FC<{ number: number; size?: 'sm' | 'md' }> = (
         />
         <circle cx="24" cy="24" r="13.5" fill="var(--qm-surface)" stroke="currentColor" strokeWidth="1" />
       </svg>
-      <span className="relative z-10 font-semibold tabular-nums text-[var(--qm-ink)] leading-none">
-        {toArabicDigits(number)}
+      <span
+        className={`relative z-10 font-semibold tabular-nums text-[var(--qm-ink)] leading-none ${
+          compact ? 'text-[9px] tracking-tighter' : ''
+        }`}
+      >
+        {text}
       </span>
     </span>
   );
@@ -209,25 +216,95 @@ export const IlluminatedArchBackdrop: React.FC<{ className?: string }> = ({
   </svg>
 );
 
-export const BismillahBanner: React.FC = () => (
-  <div className="py-6 text-center select-none">
-    <div className="inline-flex items-center gap-4">
-      <svg viewBox="0 0 28 28" className="w-5 h-5 text-[var(--qm-gold)] hidden sm:block opacity-75" aria-hidden="true">
-        <path d="M14 2 L17 11 L26 14 L17 17 L14 26 L11 17 L2 14 L11 11 Z" fill="none" stroke="currentColor" strokeWidth="1.2" />
-      </svg>
-      <p
-        className="arabic-text font-quran-uthmani text-3xl sm:text-[2.6rem] text-[var(--qm-ink)] leading-relaxed"
-        lang="ar"
-      >
-        بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ
-      </p>
-      <svg viewBox="0 0 28 28" className="w-5 h-5 text-[var(--qm-gold)] hidden sm:block opacity-75" aria-hidden="true">
-        <path d="M14 2 L17 11 L26 14 L17 17 L14 26 L11 17 L2 14 L11 11 Z" fill="none" stroke="currentColor" strokeWidth="1.2" />
-      </svg>
+export const BismillahBanner: React.FC<{ font?: 'indopak' | 'uthmani' | 'amiri' | 'scheherazade' }> = ({
+  font = 'indopak',
+}) => {
+  const isIndopak = font === 'indopak';
+  const fontCls =
+    font === 'indopak'
+      ? 'font-quran-indopak'
+      : font === 'amiri'
+      ? 'font-quran-amiri'
+      : font === 'scheherazade'
+      ? 'font-quran-scheherazade'
+      : 'font-quran-uthmani';
+  return (
+    <div className="py-5 text-center select-none">
+      <div className="inline-flex items-center gap-4">
+        <svg viewBox="0 0 28 28" className="w-5 h-5 text-[var(--qm-gold)] hidden sm:block opacity-75" aria-hidden="true">
+          <path d="M14 2 L17 11 L26 14 L17 17 L14 26 L11 17 L2 14 L11 11 Z" fill="none" stroke="currentColor" strokeWidth="1.2" />
+        </svg>
+        <p
+          className={`arabic-text ${fontCls} text-3xl sm:text-[2.6rem] text-[var(--qm-ink)] leading-relaxed`}
+          lang="ar"
+        >
+          {isIndopak ? 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ' : 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'}
+        </p>
+        <svg viewBox="0 0 28 28" className="w-5 h-5 text-[var(--qm-gold)] hidden sm:block opacity-75" aria-hidden="true">
+          <path d="M14 2 L17 11 L26 14 L17 17 L14 26 L11 17 L2 14 L11 11 Z" fill="none" stroke="currentColor" strokeWidth="1.2" />
+        </svg>
+      </div>
+      <IslamicDivider className="max-w-sm mx-auto mt-3" />
     </div>
-    <IslamicDivider className="max-w-sm mx-auto mt-4" />
-  </div>
-);
+  );
+};
+
+export const IndopakAyahCircle: React.FC<{ number: number; label?: string }> = ({
+  number,
+  label,
+}) => {
+  const text = label ?? toArabicDigits(number);
+  const fSize = text.length >= 3 ? '11' : text.length === 2 ? '14.5' : '16.5';
+  return (
+    <span
+      className="inline-flex items-center justify-center mx-1.5 relative w-[1.28em] h-[1.28em] select-none shrink-0"
+      style={{ verticalAlign: 'middle', lineHeight: 1 }}
+      dir="ltr"
+      aria-label={`Ayah ${label ?? number}`}
+    >
+      <svg viewBox="0 0 40 40" className="w-full h-full block" aria-hidden="true">
+        <circle
+          cx="20"
+          cy="20"
+          r="18.2"
+          fill="none"
+          stroke="var(--qm-gold)"
+          strokeWidth="1.35"
+          strokeDasharray="3.2 2"
+        />
+        <circle
+          cx="20"
+          cy="20"
+          r="14.5"
+          fill="var(--qm-surface)"
+          stroke="var(--qm-gold)"
+          strokeWidth="1.2"
+        />
+        <circle
+          cx="20"
+          cy="20"
+          r="12.2"
+          fill="none"
+          stroke="var(--qm-gold)"
+          strokeWidth="0.6"
+          strokeOpacity="0.65"
+        />
+        <text
+          x="20"
+          y="21"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fill="var(--qm-ink)"
+          fontSize={fSize}
+          fontWeight="600"
+          fontFamily="Cambria, Caladea, Amiri, Georgia, serif"
+        >
+          {text}
+        </text>
+      </svg>
+    </span>
+  );
+};
 
 export const CircularProgressRing: React.FC<{
   percent: number;

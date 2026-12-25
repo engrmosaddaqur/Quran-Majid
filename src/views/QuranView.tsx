@@ -31,8 +31,12 @@ import {
   EN_TRANSLATIONS,
   TOTAL_MUSHAF_PAGES,
   getArabicFontClass,
+  getDisplayArabicText,
+  getDisplayAyahInfo,
+  splitFatihahLastAyahForMushaf,
   toArabicDigits,
 } from '../lib/catalog';
+import { getBengaliPronunciation } from '../lib/bnTranslit';
 import { t } from '../lib/i18n';
 import {
   fetchMushafPage,
@@ -52,6 +56,7 @@ import {
   AyahMedallion,
   BismillahBanner,
   CornerArabesque,
+  IndopakAyahCircle,
   IslamicDivider,
   SurahNumberEmblem,
 } from '../components/Ornaments';
@@ -148,6 +153,9 @@ export const QuranView: React.FC = () => {
       } else {
         setActiveSurahId(readerTarget.surahId);
         setHighlightAyah(readerTarget.ayahNumber || 1);
+        if (settings.readerLayout === 'page') {
+          updateSettings({ readerLayout: 'verse' });
+        }
       }
       setMode('reader');
     }
@@ -309,16 +317,20 @@ export const QuranView: React.FC = () => {
 
   const shareAyah = async (ayah: AyahData) => {
     const sName = surahs.find((s) => s.id === ayah.surahId)?.nameSimple || `Surah ${ayah.surahId}`;
-    const body = `${ayah.textUthmani}\n\n${ayah.translationBn ? ayah.translationBn + '\n\n' : ''}${ayah.translationEn}\n— ${sName} (${ayah.verseKey}) · QURAN MAJID`;
+    const displayAr = getDisplayArabicText(ayah, settings.arabicFont);
+    const info = getDisplayAyahInfo(ayah.surahId, ayah.ayahNumber);
+    const keyText = info.isOpeningBismillah ? `${sName} · Bismillah` : `${sName} (${info.verseKeyLabel})`;
+    const bnPron = getBengaliPronunciation(ayah.verseKey, displayAr, bnTranslitMap).text;
+    const body = `${displayAr}\n\n${bnPron ? `উচ্চারণ: ${bnPron}\n\n` : ''}${ayah.translationBn ? ayah.translationBn + '\n\n' : ''}${ayah.translationEn}\n— ${keyText} · QURAN MAJID`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: `${sName} ${ayah.verseKey}`, text: body });
+        await navigator.share({ title: keyText, text: body });
         return;
       } catch {
         // cancelled or unsupported
       }
     }
-    copyText(body, ayah.verseKey);
+    copyText(body, info.isOpeningBismillah ? 'Bismillah' : info.verseKeyLabel);
   };
 
   const bnEdition = BN_TRANSLATIONS.find((e) => e.id === settings.bnEditionId);
@@ -734,6 +746,7 @@ export const QuranView: React.FC = () => {
                   onChange={(e) => updateSettings({ arabicFont: e.target.value as ArabicFont })}
                   className="w-full rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-3 py-2 text-xs text-[var(--qm-ink)]"
                 >
+                  <option value="indopak">Indo-Pak / Hafezi (হাতে লেখা নাস্তালিক-নাসখ)</option>
                   <option value="uthmani">Amiri Quran (Uthmani Mushaf)</option>
                   <option value="amiri">Amiri Classical Naskh</option>
                   <option value="scheherazade">Scheherazade New</option>
@@ -864,7 +877,7 @@ export const QuranView: React.FC = () => {
                 {activeSurah.versesCount} Ayahs · Pages {activeSurah.pages[0]}–{activeSurah.pages[1]}
               </p>
               <h1
-                className="arabic-text font-quran-uthmani text-4xl sm:text-5xl text-[var(--qm-ink)] mt-2.5 leading-tight"
+                className={`arabic-text ${arabicFontClass} text-4xl sm:text-5xl text-[var(--qm-ink)] mt-2.5 leading-tight`}
                 lang="ar"
               >
                 سورة {activeSurah.nameArabic}
@@ -893,7 +906,7 @@ export const QuranView: React.FC = () => {
         {loading && (
           <div className="py-16 flex flex-col items-center gap-3 text-sm text-[var(--qm-ink-muted)]">
             <Loader2 className="w-6 h-6 animate-spin text-[var(--qm-primary)]" />
-            Loading verified Uthmani text & translations…
+            Loading verified Arabic text & translations…
           </div>
         )}
 
@@ -910,7 +923,7 @@ export const QuranView: React.FC = () => {
         {!loading &&
           !error &&
           settings.readerLayout !== 'page' &&
-          activeSurah?.bismillahPre && <BismillahBanner />}
+          activeSurah?.bismillahPre && <BismillahBanner font={settings.arabicFont} />}
 
         {/* Pronunciation Disclaimer */}
         {!loading &&
@@ -918,13 +931,13 @@ export const QuranView: React.FC = () => {
           settings.showTransliteration &&
           settings.readerLayout === 'verse' && (
             <div className="rounded-xl border border-[var(--qm-border)] bg-[var(--qm-surface-alt)]/70 px-4 py-2.5 text-[11px] text-[var(--qm-ink-muted)] leading-relaxed">
-              <strong className="text-[var(--qm-ink)]">Pronunciation Note:</strong>{' '}
-              {tr.transliterationDisclaimer} {tr.transliterationDisclaimerBn}
+              <strong className="text-[var(--qm-ink)]">বাংলা উচ্চারণ নোট:</strong>{' '}
+              {tr.transliterationDisclaimerBn} {tr.transliterationDisclaimer}
               {!settings.hasCustomBnTranslit && (
                 <span>
                   {' '}
-                  Showing verified Latin transliteration; import a verified Bengali-script dataset in{' '}
-                  <strong>Settings</strong> if desired.
+                  সঠিক তাজভীদ ও মাখরাজের জন্য আরবি পাঠ ও কারী অডিও অনুসরণ করুন। চাইলে{' '}
+                  <strong>Settings</strong> থেকে আলেম-পর্যালোচিত JSON ইমপোর্ট করা যাবে।
                 </span>
               )}
             </div>
@@ -965,16 +978,22 @@ export const QuranView: React.FC = () => {
                   const isPlayingThis =
                     audio.isPlaying && audio.surahId === ayah.surahId && audio.ayahNumber === ayah.ayahNumber;
 
+                  const dispInfo = getDisplayAyahInfo(ayah.surahId, ayah.ayahNumber);
+                  const arText = getDisplayArabicText(ayah, settings.arabicFont);
+                  const split67 = dispInfo.isCombined67 ? splitFatihahLastAyahForMushaf(arText) : null;
+
                   return (
                     <React.Fragment key={ayah.verseKey}>
                       {showInlineSurahStart && sMeta && (
-                        <span className="block my-5 py-3 border-y border-[var(--qm-gold)]/40 text-center bg-[var(--qm-gold-soft)]/50 rounded-lg">
-                          <span className="block text-2xl text-[var(--qm-ink)]">
+                        <span className="block my-5 py-3 border-y-2 border-[var(--qm-gold)]/55 text-center bg-[var(--qm-gold-soft)]/45 rounded-lg">
+                          <span className={`block ${arabicFontClass} text-2xl sm:text-3xl text-[var(--qm-ink)] leading-snug`}>
                             سورة {sMeta.nameArabic}
                           </span>
                           {sMeta.bismillahPre && (
-                            <span className="block text-xl mt-2 text-[var(--qm-ink)]">
-                              بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ
+                            <span className={`block ${arabicFontClass} text-xl sm:text-2xl mt-2 text-[var(--qm-ink)]`}>
+                              {settings.arabicFont === 'indopak'
+                                ? 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ'
+                                : 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'}
                             </span>
                           )}
                         </span>
@@ -984,14 +1003,53 @@ export const QuranView: React.FC = () => {
                           setMushafSelectedAyah(ayah);
                           recordReading(ayah.surahId, ayah.ayahNumber);
                         }}
-                        className={`cursor-pointer rounded px-1 transition-colors hover:bg-[var(--qm-primary-soft)] ${
-                          isPlayingThis ? 'bg-[var(--qm-gold-soft)]' : ''
-                        }`}
+                        className={`cursor-pointer rounded px-0.5 transition-colors hover:bg-[var(--qm-primary-soft)] ${
+                          dispInfo.isOpeningBismillah ? 'block text-center mb-3' : ''
+                        } ${isPlayingThis ? 'bg-[var(--qm-gold-soft)]' : ''}`}
                       >
-                        {ayah.textUthmani}{' '}
-                        <span className="text-[var(--qm-gold)] text-[0.72em] mx-1">
-                          ﴿{toArabicDigits(ayah.ayahNumber)}﴾
-                        </span>{' '}
+                        {split67 ? (
+                          <>
+                            {split67[0]}
+                            {settings.arabicFont === 'indopak' ? (
+                              <IndopakAyahCircle number={6} />
+                            ) : (
+                              <>
+                                {' '}
+                                <span className="text-[var(--qm-gold)] text-[0.72em] mx-1">
+                                  ﴿{toArabicDigits(6)}﴾
+                                </span>{' '}
+                              </>
+                            )}
+                            {split67[1]}
+                            {settings.arabicFont === 'indopak' ? (
+                              <IndopakAyahCircle number={7} />
+                            ) : (
+                              <>
+                                {' '}
+                                <span className="text-[var(--qm-gold)] text-[0.72em] mx-1">
+                                  ﴿{toArabicDigits(7)}﴾
+                                </span>{' '}
+                              </>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            {arText}
+                            {dispInfo.isOpeningBismillah ? null : settings.arabicFont === 'indopak' ? (
+                              <IndopakAyahCircle
+                                number={dispInfo.shortNum}
+                                label={dispInfo.isCombined67 ? dispInfo.arabicLabel : undefined}
+                              />
+                            ) : (
+                              <>
+                                {' '}
+                                <span className="text-[var(--qm-gold)] text-[0.72em] mx-1">
+                                  ﴿{dispInfo.arabicLabel}﴾
+                                </span>{' '}
+                              </>
+                            )}
+                          </>
+                        )}
                       </span>
                     </React.Fragment>
                   );
@@ -1003,7 +1061,20 @@ export const QuranView: React.FC = () => {
                 <div className="pt-5 border-t border-[var(--qm-border)] space-y-3">
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-semibold text-[var(--qm-primary)] tabular-nums">
-                      Selected Ayah {mushafSelectedAyah.verseKey} · Juz {mushafSelectedAyah.juzNumber}
+                      {(() => {
+                        const sel = getDisplayAyahInfo(
+                          mushafSelectedAyah.surahId,
+                          mushafSelectedAyah.ayahNumber
+                        );
+                        if (sel.isOpeningBismillah) {
+                          return settings.uiLanguage === 'en'
+                            ? 'Bismillah · Opening Invocation'
+                            : settings.uiLanguage === 'ar'
+                            ? 'البسملة · افتتاحية'
+                            : 'বিসমিল্লাহ · আল্লাহর নামে শুরু';
+                        }
+                        return `Selected Ayah ${sel.verseKeyLabel} · Juz ${mushafSelectedAyah.juzNumber}`;
+                      })()}
                     </p>
                     <button
                       onClick={() => setMushafSelectedAyah(null)}
@@ -1012,11 +1083,19 @@ export const QuranView: React.FC = () => {
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  {settings.showTransliteration && (bnTranslitMap[mushafSelectedAyah.verseKey] || mushafSelectedAyah.transliterationEn) && (
-                    <p className="text-xs italic text-[var(--qm-primary)] leading-relaxed">
-                      {bnTranslitMap[mushafSelectedAyah.verseKey] || mushafSelectedAyah.transliterationEn}
-                    </p>
-                  )}
+                  {settings.showTransliteration && (() => {
+                    const bnPron = getBengaliPronunciation(
+                      mushafSelectedAyah.verseKey,
+                      getDisplayArabicText(mushafSelectedAyah, settings.arabicFont),
+                      bnTranslitMap
+                    );
+                    return bnPron.text ? (
+                      <p className="font-bengali text-sm text-[var(--qm-primary)] leading-relaxed">
+                        <span className="font-semibold mr-1">উচ্চারণ:</span>
+                        {bnPron.text}
+                      </p>
+                    ) : null;
+                  })()}
                   {showBn && mushafSelectedAyah.translationBn && (
                     <p className="font-bengali text-sm text-[var(--qm-ink)] leading-relaxed">
                       {mushafSelectedAyah.translationBn}
@@ -1065,8 +1144,12 @@ export const QuranView: React.FC = () => {
                 audio.surahId === ayah.surahId &&
                 audio.ayahNumber === ayah.ayahNumber;
               const menuOpen = openMenuVerseKey === ayah.verseKey;
-              const bnTranslit = bnTranslitMap[ayah.verseKey];
+              const displayArabic = getDisplayArabicText(ayah, settings.arabicFont);
+              const bnPron = getBengaliPronunciation(ayah.verseKey, displayArabic, bnTranslitMap);
               const words = wordsMap[ayah.verseKey] || [];
+
+              const dispInfo = getDisplayAyahInfo(ayah.surahId, ayah.ayahNumber);
+              const isOpeningBismillah = dispInfo.isOpeningBismillah;
 
               return (
                 <article
@@ -1080,24 +1163,64 @@ export const QuranView: React.FC = () => {
                   }`}
                   style={hl ? { backgroundColor: getHighlightBg(hl.color) } : undefined}
                 >
-                  {/* Top Row: Ayah Medallion + Metadata + Quick Actions */}
+                  {/* Top Row: Ayah Medallion (or Opening Bismillah label) + Metadata + Quick Actions */}
                   <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--qm-border)]">
                     <div className="flex items-center gap-3 min-w-0">
-                      <AyahMedallion number={ayah.ayahNumber} size="sm" />
-                      <div className="text-[11px] text-[var(--qm-ink-muted)] tabular-nums truncate">
-                        <span className="font-semibold text-[var(--qm-ink)]">{ayah.verseKey}</span>
-                        <span aria-hidden="true" className="mx-1.5">·</span>
-                        <span>Juz {ayah.juzNumber}</span>
-                        <span aria-hidden="true" className="mx-1.5">·</span>
-                        <span>Ruku {ayah.rukuNumber}</span>
-                        <span aria-hidden="true" className="mx-1.5">·</span>
-                        <span>p.{ayah.pageNumber}</span>
-                        {ayah.sajdahNumber && (
-                          <span className="ml-2 font-semibold text-[var(--qm-gold)]">
-                            · Sajdah Tilawah
+                      {isOpeningBismillah ? (
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--qm-gold-soft)] text-[var(--qm-gold)] shrink-0" aria-hidden="true">
+                            <svg viewBox="0 0 28 28" className="w-4 h-4">
+                              <path d="M14 2 L17 11 L26 14 L17 17 L14 26 L11 17 L2 14 L11 11 Z" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                            </svg>
                           </span>
-                        )}
-                      </div>
+                          <div className="text-[11px] text-[var(--qm-ink-muted)] truncate">
+                            <span className="font-semibold text-[var(--qm-gold)] font-bengali">
+                              {settings.uiLanguage === 'en'
+                                ? 'Bismillah · Opening Invocation'
+                                : settings.uiLanguage === 'ar'
+                                ? 'البسملة · افتتاحية'
+                                : 'বিসমিল্লাহ · সূচনা'}
+                            </span>
+                            <span aria-hidden="true" className="mx-1.5">·</span>
+                            <span className="font-bengali">
+                              {settings.uiLanguage === 'en'
+                                ? 'Starting in the name of Allah'
+                                : settings.uiLanguage === 'ar'
+                                ? 'ابتداءً باسم الله'
+                                : 'আল্লাহর নামে শুরু'}
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <AyahMedallion
+                            number={dispInfo.shortNum}
+                            label={dispInfo.isCombined67 ? dispInfo.arabicLabel : undefined}
+                            size="sm"
+                          />
+                          <div className="text-[11px] text-[var(--qm-ink-muted)] tabular-nums truncate">
+                            <span className="font-semibold text-[var(--qm-ink)]">
+                              {dispInfo.verseKeyLabel}
+                            </span>
+                            {dispInfo.isCombined67 && (
+                              <span className="ml-1.5 font-bengali text-[var(--qm-gold)]">
+                                (আয়াত ৬ ও ৭ একত্রে)
+                              </span>
+                            )}
+                            <span aria-hidden="true" className="mx-1.5">·</span>
+                            <span>Juz {ayah.juzNumber}</span>
+                            <span aria-hidden="true" className="mx-1.5">·</span>
+                            <span>Ruku {ayah.rukuNumber}</span>
+                            <span aria-hidden="true" className="mx-1.5">·</span>
+                            <span>p.{ayah.pageNumber}</span>
+                            {ayah.sajdahNumber && (
+                              <span className="ml-2 font-semibold text-[var(--qm-gold)]">
+                                · Sajdah Tilawah
+                              </span>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0 relative">
@@ -1166,7 +1289,7 @@ export const QuranView: React.FC = () => {
 
                           <button
                             onClick={() => {
-                              copyText(ayah.textUthmani, 'Arabic text');
+                              copyText(displayArabic, 'Arabic text');
                               setOpenMenuVerseKey(null);
                             }}
                             className="w-full px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-[var(--qm-surface-alt)] text-[var(--qm-ink)] cursor-pointer"
@@ -1326,27 +1449,50 @@ export const QuranView: React.FC = () => {
                     </div>
                   ) : (
                     <p
-                      className={`arabic-text ${arabicFontClass} text-right text-[var(--qm-ink)] leading-[2.3] mb-4`}
+                      className={`arabic-text ${arabicFontClass} ${
+                        isOpeningBismillah ? 'text-center' : 'text-right'
+                      } text-[var(--qm-ink)] leading-[2.35] mb-4`}
                       style={{ fontSize: `${settings.arabicFontSize}px` }}
                       lang="ar"
                     >
-                      {ayah.textUthmani}
+                      {(() => {
+                        const split67 = dispInfo.isCombined67
+                          ? splitFatihahLastAyahForMushaf(displayArabic)
+                          : null;
+                        if (split67 && settings.arabicFont === 'indopak') {
+                          return (
+                            <>
+                              {split67[0]}
+                              <IndopakAyahCircle number={6} />
+                              {split67[1]}
+                              <IndopakAyahCircle number={7} />
+                            </>
+                          );
+                        }
+                        return (
+                          <>
+                            {displayArabic}
+                            {settings.arabicFont === 'indopak' && !isOpeningBismillah && (
+                              <IndopakAyahCircle
+                                number={dispInfo.shortNum}
+                                label={dispInfo.isCombined67 ? dispInfo.arabicLabel : undefined}
+                              />
+                            )}
+                          </>
+                        );
+                      })()}
                     </p>
                   )}
 
-                  {/* Transliteration / Pronunciation Guide */}
-                  {settings.showTransliteration && (bnTranslit || ayah.transliterationEn) && (
-                    <div className="mb-3 space-y-1">
-                      {bnTranslit && (
-                        <p className="font-bengali text-sm italic text-[var(--qm-primary)] leading-relaxed">
-                          {bnTranslit}
-                        </p>
-                      )}
-                      {ayah.transliterationEn && (
-                        <p className="text-xs italic text-[var(--qm-ink-muted)] leading-relaxed">
-                          {ayah.transliterationEn}
-                        </p>
-                      )}
+                  {/* Bengali Pronunciation Guide (বাংলা উচ্চারণ) */}
+                  {settings.showTransliteration && bnPron.text && (
+                    <div className="mb-3 rounded-lg bg-[var(--qm-primary-soft)]/55 border-l-2 border-[var(--qm-primary)] px-3.5 py-2.5">
+                      <p className="font-bengali text-[14px] text-[var(--qm-primary)] leading-relaxed">
+                        <span className="text-[11px] font-semibold tracking-wide text-[var(--qm-gold)] mr-1.5">
+                          উচ্চারণ:
+                        </span>
+                        {bnPron.text}
+                      </p>
                     </div>
                   )}
 
@@ -1475,7 +1621,7 @@ export const QuranView: React.FC = () => {
           <div className="w-full max-w-md rounded-2xl qm-card p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-base text-[var(--qm-ink)]">
-                Personal Note · {noteModalAyah.verseKey}
+                Personal Note · {getDisplayAyahInfo(noteModalAyah.surahId, noteModalAyah.ayahNumber).verseKeyLabel}
               </h3>
               <button
                 onClick={() => setNoteModalAyah(null)}

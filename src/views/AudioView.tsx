@@ -11,8 +11,8 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { RECITERS } from '../lib/catalog';
-import { cacheAudioForSurah, getCachedAudioUrls } from '../lib/quranApi';
+import { RECITERS, getDisplayAyahInfo } from '../lib/catalog';
+import { cacheAudioForSurah, getCachedAudioMap, getCachedAudioUrls } from '../lib/quranApi';
 import {
   IlluminatedArchBackdrop,
   SurahNumberEmblem,
@@ -48,9 +48,13 @@ export const AudioView: React.FC = () => {
   const [filter, setFilter] = useState('');
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [cachedUrls, setCachedUrls] = useState<string[]>([]);
+  const [cachedMap, setCachedMap] = useState<Record<string, string>>(() => getCachedAudioMap());
 
   useEffect(() => {
-    getCachedAudioUrls().then(setCachedUrls);
+    getCachedAudioUrls().then((urls) => {
+      setCachedUrls(urls);
+      setCachedMap(getCachedAudioMap());
+    });
   }, []);
 
   useEffect(() => {
@@ -65,6 +69,7 @@ export const AudioView: React.FC = () => {
     if (!q) return true;
     return (
       s.nameSimple.toLowerCase().includes(q) ||
+      s.nameArabic.includes(filter.trim()) ||
       s.nameBengali.toLowerCase().includes(q) ||
       s.nameEnglishMeaning.toLowerCase().includes(q) ||
       String(s.id) === q
@@ -77,6 +82,7 @@ export const AudioView: React.FC = () => {
     if (ok) {
       const updated = await getCachedAudioUrls();
       setCachedUrls(updated);
+      setCachedMap(getCachedAudioMap());
       showToast(`Cached Surah ${surahId} audio for offline playback`);
     } else {
       showToast('Audio download unavailable for this reciter/browser (CORS restriction)');
@@ -84,8 +90,11 @@ export const AudioView: React.FC = () => {
     setDownloadingId(null);
   };
 
-  const isSurahCached = (surahId: number) =>
-    cachedUrls.some((u) => u.endsWith(`/${surahId}.mp3`));
+  const isSurahCached = (surahId: number) => {
+    const mappedUrl = cachedMap[`${selectedReciter}:${surahId}`];
+    if (mappedUrl) return cachedUrls.includes(mappedUrl);
+    return false;
+  };
 
   return (
     <div className="space-y-7">
@@ -122,7 +131,12 @@ export const AudioView: React.FC = () => {
             </h2>
             <p className="text-sm text-white/80">
               {currentReciter.name} ·{' '}
-              {audio.ayahNumber > 0 ? `Ayah ${audio.ayahNumber}` : 'Full Surah Recitation'}
+              {audio.ayahNumber > 0
+                ? (() => {
+                    const info = getDisplayAyahInfo(audio.surahId, audio.ayahNumber);
+                    return info.isOpeningBismillah ? 'Bismillah' : `Ayah ${info.label}`;
+                  })()
+                : 'Full Surah Recitation'}
             </p>
           </div>
           {currentSurah && (

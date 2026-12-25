@@ -8,6 +8,7 @@ import {
   pad3,
 } from './catalog';
 import { offlineDB } from './db';
+import { cleanIndoPakArabic } from './bnTranslit';
 import type {
   AyahData,
   AyahWord,
@@ -148,7 +149,10 @@ export async function fetchSurahAyahs(
   const cacheKey = `${surahId}:${bnEditionId}:${enEditionId}`;
   if (!forceRefresh) {
     const cached = await offlineDB.getSurah(cacheKey);
-    if (cached && cached.ayahs.length > 0) return cached.ayahs;
+    const hasIndopak = Boolean(cached?.ayahs[0]?.textIndopak);
+    if (cached && cached.ayahs.length > 0 && (hasIndopak || !navigator.onLine)) {
+      return cached.ayahs;
+    }
   }
 
   const bnMeta = BN_TRANSLATIONS.find((e) => e.id === bnEditionId) || BN_TRANSLATIONS[0];
@@ -158,7 +162,7 @@ export async function fetchSurahAyahs(
   if (bnMeta.source === 'qurancom') qcomTranslationIds.push(Number(bnMeta.code));
   if (enMeta.source === 'qurancom') qcomTranslationIds.push(Number(enMeta.code));
 
-  const qcomUrl = `${QCOM_BASE}/verses/by_chapter/${surahId}?fields=text_uthmani,juz_number,hizb_number,ruku_number,page_number,sajdah_number&translations=${qcomTranslationIds.join(',')}&per_page=300`;
+  const qcomUrl = `${QCOM_BASE}/verses/by_chapter/${surahId}?fields=text_uthmani,text_indopak_nastaleeq,text_indopak,juz_number,hizb_number,ruku_number,page_number,sajdah_number&translations=${qcomTranslationIds.join(',')}&per_page=300`;
 
   const promises: [
     Promise<Response>,
@@ -214,6 +218,7 @@ export async function fetchSurahAyahs(
       globalAyahId: Number(v.id || tr?.globalId || 0),
       verseKey: String(v.verse_key || `${surahId}:${ayahNumber}`),
       textUthmani: String(v.text_uthmani || ''),
+      textIndopak: cleanIndoPakArabic(String(v.text_indopak_nastaleeq || v.text_indopak || v.text_uthmani || '')),
       translationBn,
       translationEn,
       transliterationEn: stripHtmlTags(tr?.text || ''),
@@ -404,7 +409,7 @@ export async function fetchMushafPage(
 
   const [res, bnAlqMap, enAlqMap, translitMap] = await Promise.all([
     fetch(
-      `${QCOM_BASE}/verses/by_page/${pageNumber}?fields=text_uthmani,juz_number,hizb_number,ruku_number,page_number,sajdah_number&translations=${ids.join(',')}&per_page=100`
+      `${QCOM_BASE}/verses/by_page/${pageNumber}?fields=text_uthmani,text_indopak_nastaleeq,text_indopak,juz_number,hizb_number,ruku_number,page_number,sajdah_number&translations=${ids.join(',')}&per_page=100`
     ),
     bnMeta.source === 'alqurancloud'
       ? fetchAlQuranCloudPageText(pageNumber, String(bnMeta.code))
@@ -436,6 +441,7 @@ export async function fetchMushafPage(
       globalAyahId: Number(v.id || 0),
       verseKey,
       textUthmani: String(v.text_uthmani || ''),
+      textIndopak: cleanIndoPakArabic(String(v.text_indopak_nastaleeq || v.text_indopak || v.text_uthmani || '')),
       translationBn: bnText,
       translationEn: enText,
       transliterationEn: stripHtmlTags(translitMap.get(verseKey) || ''),
@@ -511,15 +517,24 @@ export async function searchQuranVerses(
     const hits: SearchMatch[] = [];
     for (const rec of cached) {
       for (const a of rec.ayahs) {
-        const hitAr = (scope === 'ar' || scope === 'all') && a.textUthmani.includes(q);
+        const hitAr =
+          (scope === 'ar' || scope === 'all') &&
+          (a.textUthmani.includes(q) || (a.textIndopak || '').includes(q));
         const hitBn = (scope === 'bn' || scope === 'all') && a.translationBn.toLowerCase().includes(ql);
         const hitEn = (scope === 'en' || scope === 'all') && a.translationEn.toLowerCase().includes(ql);
         if (hitAr || hitBn || hitEn) {
+          const hitIndoPak = hitAr && !a.textUthmani.includes(q) && Boolean(a.textIndopak);
           hits.push({
             verseKey: a.verseKey,
             surahId: a.surahId,
             ayahNumber: a.ayahNumber,
-            text: hitBn ? a.translationBn : hitEn ? a.translationEn : a.textUthmani,
+            text: hitBn
+              ? a.translationBn
+              : hitEn
+              ? a.translationEn
+              : hitIndoPak
+              ? a.textIndopak || a.textUthmani
+              : a.textUthmani,
             edition: hitBn ? a.bnEditionId : hitEn ? a.enEditionId : 'quran-uthmani',
             source: 'offline',
           });
@@ -595,6 +610,17 @@ export async function runIntegrityVerification(
   };
 }
 
+const AUDIO_CACHE_MAP_KEY = 'qm_cached_audio_map_v1';
+
+export function getCachedAudioMap(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(AUDIO_CACHE_MAP_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function cacheAudioForSurah(surahId: number, reciterId: number): Promise<boolean> {
   const url = await fetchFullSurahAudioUrl(surahId, reciterId);
   if (!url) return false;
@@ -603,6 +629,13 @@ export async function cacheAudioForSurah(surahId: number, reciterId: number): Pr
     const res = await fetch(url);
     if (!res.ok) return false;
     await cache.put(url, res);
+    try {
+      const map = getCachedAudioMap();
+      map[`${reciterId}:${surahId}`] = url;
+      localStorage.setItem(AUDIO_CACHE_MAP_KEY, JSON.stringify(map));
+    } catch {
+      // ignore quota/private-mode storage failure
+    }
     return true;
   } catch {
     return false;
