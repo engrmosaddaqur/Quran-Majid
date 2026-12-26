@@ -44,6 +44,7 @@ import {
   SurahNumberEmblem,
 } from '../components/Ornaments';
 import { PWAInstallButton } from '../components/PWAInstallButton';
+import sanctuaryHeroBg from '../assets/images/sanctuary_hero_bg_1798288678851.jpg';
 
 export const HomeView: React.FC = () => {
   const {
@@ -139,9 +140,17 @@ export const HomeView: React.FC = () => {
       {/* Greeting & Dates Header */}
       <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium tracking-wide text-[var(--qm-primary)]">
-            {tr.greeting}
-          </p>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <span
+              className="arabic-text font-quran-amiri text-xl sm:text-2xl text-[var(--qm-gold)] leading-snug"
+              lang="ar"
+            >
+              اَلسَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ
+            </span>
+            <p className="text-xs font-medium tracking-wide text-[var(--qm-primary)]">
+              {tr.greeting}
+            </p>
+          </div>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-1 leading-tight">
             {hijri.formatted}
           </h1>
@@ -167,7 +176,16 @@ export const HomeView: React.FC = () => {
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Dominant Focal Anchor: Emerald Sanctuary Hero */}
         <div className="lg:col-span-8 relative overflow-hidden rounded-2xl qm-sanctuary p-6 sm:p-9 flex flex-col justify-between">
-          <div className="absolute inset-0 qm-pattern-bg opacity-40 pointer-events-none" aria-hidden="true" />
+          {/* Sacred mosque courtyard archway photography beneath contrast scrim */}
+          <img
+            src={sanctuaryHeroBg}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-right opacity-85 pointer-events-none select-none"
+          />
+          <div className="absolute inset-0 qm-sanctuary-scrim pointer-events-none" aria-hidden="true" />
+          <div className="absolute inset-0 qm-pattern-bg opacity-25 pointer-events-none" aria-hidden="true" />
           {/* Ambient golden glow */}
           <div
             className="absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none opacity-25"
@@ -175,7 +193,9 @@ export const HomeView: React.FC = () => {
             aria-hidden="true"
           />
           {/* Subtle Mihrab pointed-arch artwork */}
-          <IlluminatedArchBackdrop className="hidden sm:block absolute right-3 bottom-0 w-72 h-60 text-[#e5c97f] opacity-65" />
+          <IlluminatedArchBackdrop className="hidden sm:block absolute right-3 bottom-0 w-72 h-60 text-[#e5c97f] opacity-35" />
+          {/* Delicate inset bookplate gold hairline */}
+          <div className="qm-sanctuary-frame" aria-hidden="true" />
 
           <div className="relative z-10 flex items-start justify-between gap-4">
             <div className="min-w-0">

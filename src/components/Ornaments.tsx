@@ -111,14 +111,30 @@ export const SurahNumberEmblem: React.FC<{ number: number; className?: string }>
 
 export const IslamicDivider: React.FC<{ className?: string }> = ({ className = '' }) => (
   <div className={`flex items-center justify-center gap-3 ${className}`} aria-hidden="true">
-    <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[var(--qm-gold-line)] to-[var(--qm-gold-line)]" />
-    <svg viewBox="0 0 56 20" className="w-14 h-5 text-[var(--qm-gold)] shrink-0">
-      <circle cx="8" cy="10" r="1.8" fill="currentColor" opacity="0.65" />
-      <path d="M16 10 L22 5 L28 10 L34 5 L40 10 L34 15 L28 10 L22 15 Z" fill="none" stroke="currentColor" strokeWidth="1.1" />
-      <rect x="25.5" y="7.5" width="5" height="5" fill="currentColor" transform="rotate(45 28 10)" />
-      <circle cx="48" cy="10" r="1.8" fill="currentColor" opacity="0.65" />
+    <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[var(--qm-gold-line)] to-[var(--qm-gold)]/70" />
+    <svg viewBox="0 0 68 22" className="w-17 h-5.5 text-[var(--qm-gold)] shrink-0">
+      <line x1="2" y1="11" x2="11" y2="11" stroke="currentColor" strokeWidth="0.9" strokeOpacity="0.65" />
+      <circle cx="14" cy="11" r="1.6" fill="currentColor" opacity="0.7" />
+      <path
+        d="M20 11 L26 6 L34 3 L42 6 L48 11 L42 16 L34 19 L26 16 Z"
+        fill="var(--qm-gold-soft)"
+        stroke="currentColor"
+        strokeWidth="1"
+      />
+      <rect x="30.5" y="7.5" width="7" height="7" fill="none" stroke="currentColor" strokeWidth="1" />
+      <rect
+        x="30.5"
+        y="7.5"
+        width="7"
+        height="7"
+        fill="currentColor"
+        fillOpacity="0.85"
+        transform="rotate(45 34 11)"
+      />
+      <circle cx="54" cy="11" r="1.6" fill="currentColor" opacity="0.7" />
+      <line x1="57" y1="11" x2="66" y2="11" stroke="currentColor" strokeWidth="0.9" strokeOpacity="0.65" />
     </svg>
-    <span className="h-px flex-1 bg-gradient-to-l from-transparent via-[var(--qm-gold-line)] to-[var(--qm-gold-line)]" />
+    <span className="h-px flex-1 bg-gradient-to-l from-transparent via-[var(--qm-gold-line)] to-[var(--qm-gold)]/70" />
   </div>
 );
 
@@ -143,25 +159,41 @@ export const CornerArabesque: React.FC<{ position: 'tl' | 'tr' | 'bl' | 'br' }> 
       : 'bottom-2.5 left-2.5';
   return (
     <svg
-      viewBox="0 0 32 32"
-      className={`absolute ${posClass} w-6 h-6 text-[var(--qm-gold)] opacity-55 pointer-events-none`}
+      viewBox="0 0 40 40"
+      className={`absolute ${posClass} w-8 h-8 text-[var(--qm-gold)] opacity-70 pointer-events-none`}
       style={rotate ? { transform: rotate } : undefined}
       aria-hidden="true"
     >
       <path
-        d="M2 24 L2 4 Q2 2 4 2 L24 2"
+        d="M2 34 L2 5 Q2 2 5 2 L34 2"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.2"
+        strokeWidth="1.25"
       />
       <path
-        d="M6 16 L6 7 Q6 6 7 6 L16 6"
+        d="M6.5 23 L6.5 8.5 Q6.5 6.5 8.5 6.5 L23 6.5"
         fill="none"
         stroke="currentColor"
-        strokeWidth="0.9"
-        strokeOpacity="0.7"
+        strokeWidth="0.85"
+        strokeOpacity="0.72"
       />
-      <circle cx="6.5" cy="6.5" r="1.8" fill="currentColor" />
+      <path
+        d="M11 11 C15 11 17 7.5 20 6.5 M11 11 C11 15 7.5 17 6.5 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="0.7"
+        strokeOpacity="0.55"
+      />
+      <rect
+        x="4.5"
+        y="4.5"
+        width="5"
+        height="5"
+        fill="currentColor"
+        transform="rotate(45 7 7)"
+      />
+      <circle cx="34" cy="2" r="1.4" fill="currentColor" opacity="0.7" />
+      <circle cx="2" cy="34" r="1.4" fill="currentColor" opacity="0.7" />
     </svg>
   );
 };
@@ -216,6 +248,84 @@ export const IlluminatedArchBackdrop: React.FC<{ className?: string }> = ({
   </svg>
 );
 
+export const SurahHeaderCartouche: React.FC<{
+  surahNumber: number;
+  nameArabic: string;
+  nameSimple: string;
+  nameMeaning: string;
+  nameBengali: string;
+  metaLine: string;
+  attribution?: string;
+  arabicFontClass: string;
+}> = ({
+  surahNumber,
+  nameArabic,
+  nameSimple,
+  nameMeaning,
+  nameBengali,
+  metaLine,
+  attribution,
+  arabicFontClass,
+}) => (
+  <div className="relative rounded-2xl qm-folio-frame qm-pattern-subtle px-6 py-7 sm:px-10 sm:py-9 text-center overflow-hidden">
+    <CornerArabesque position="tl" />
+    <CornerArabesque position="tr" />
+    <CornerArabesque position="bl" />
+    <CornerArabesque position="br" />
+    {/* Soft gilded apex halo */}
+    <div
+      className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-80 h-32 opacity-30"
+      style={{ background: 'radial-gradient(ellipse at center, var(--qm-gold) 0%, transparent 72%)' }}
+      aria-hidden="true"
+    />
+
+    <div className="relative z-10 space-y-2">
+      {/* Unwan ribbon: emerald emblem + quiet metadata */}
+      <div className="flex items-center justify-center gap-3">
+        <span className="h-px w-8 sm:w-14 bg-gradient-to-r from-transparent to-[var(--qm-gold-line)]" aria-hidden="true" />
+        <SurahNumberEmblem number={surahNumber} className="w-8 h-8" />
+        <span className="text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--qm-gold)] tabular-nums">
+          {metaLine}
+        </span>
+        <span className="h-px w-8 sm:w-14 bg-gradient-to-l from-transparent to-[var(--qm-gold-line)]" aria-hidden="true" />
+      </div>
+
+      {/* Symmetrical gilded title band */}
+      <div className="flex items-center justify-center gap-4 pt-1">
+        <svg viewBox="0 0 28 28" className="w-5 h-5 text-[var(--qm-gold)] hidden sm:block opacity-75 shrink-0" aria-hidden="true">
+          <path d="M14 2 L17.5 10.5 L26 14 L17.5 17.5 L14 26 L10.5 17.5 L2 14 L10.5 10.5 Z" fill="var(--qm-gold-soft)" stroke="currentColor" strokeWidth="1.1" />
+          <circle cx="14" cy="14" r="2.2" fill="currentColor" />
+        </svg>
+        <h1
+          className={`arabic-text ${arabicFontClass} text-4xl sm:text-[3.1rem] text-[var(--qm-ink)] leading-tight`}
+          lang="ar"
+        >
+          سورة {nameArabic}
+        </h1>
+        <svg viewBox="0 0 28 28" className="w-5 h-5 text-[var(--qm-gold)] hidden sm:block opacity-75 shrink-0" aria-hidden="true">
+          <path d="M14 2 L17.5 10.5 L26 14 L17.5 17.5 L14 26 L10.5 17.5 L2 14 L10.5 10.5 Z" fill="var(--qm-gold-soft)" stroke="currentColor" strokeWidth="1.1" />
+          <circle cx="14" cy="14" r="2.2" fill="currentColor" />
+        </svg>
+      </div>
+
+      <IslamicDivider className="max-w-xs mx-auto pt-1 pb-1" />
+
+      <p className="font-display text-xl sm:text-2xl font-semibold text-[var(--qm-ink)]">
+        {nameSimple} — {nameMeaning}
+      </p>
+      <p className="font-bengali text-sm text-[var(--qm-ink-muted)]">
+        {nameBengali}
+      </p>
+
+      {attribution && (
+        <p className="text-[11px] text-[var(--qm-ink-muted)] pt-2">
+          {attribution}
+        </p>
+      )}
+    </div>
+  </div>
+);
+
 export const BismillahBanner: React.FC<{ font?: 'indopak' | 'uthmani' | 'amiri' | 'scheherazade' }> = ({
   font = 'indopak',
 }) => {
@@ -229,19 +339,28 @@ export const BismillahBanner: React.FC<{ font?: 'indopak' | 'uthmani' | 'amiri' 
       ? 'font-quran-scheherazade'
       : 'font-quran-uthmani';
   return (
-    <div className="py-5 text-center select-none">
-      <div className="inline-flex items-center gap-4">
-        <svg viewBox="0 0 28 28" className="w-5 h-5 text-[var(--qm-gold)] hidden sm:block opacity-75" aria-hidden="true">
-          <path d="M14 2 L17 11 L26 14 L17 17 L14 26 L11 17 L2 14 L11 11 Z" fill="none" stroke="currentColor" strokeWidth="1.2" />
+    <div className="relative py-5 px-4 text-center select-none">
+      <div
+        className="pointer-events-none absolute inset-x-12 inset-y-1 rounded-full opacity-30"
+        style={{ background: 'radial-gradient(ellipse at center, var(--qm-gold-soft) 0%, transparent 72%)' }}
+        aria-hidden="true"
+      />
+      <div className="relative inline-flex items-center gap-4 sm:gap-5">
+        <svg viewBox="0 0 36 28" className="w-7 h-5.5 text-[var(--qm-gold)] hidden sm:block opacity-80 shrink-0" aria-hidden="true">
+          <line x1="0" y1="14" x2="10" y2="14" stroke="currentColor" strokeWidth="1" strokeOpacity="0.6" />
+          <path d="M22 3 L25.5 10.5 L33 14 L25.5 17.5 L22 25 L18.5 17.5 L11 14 L18.5 10.5 Z" fill="var(--qm-gold-soft)" stroke="currentColor" strokeWidth="1.1" />
+          <circle cx="22" cy="14" r="2" fill="currentColor" />
         </svg>
         <p
-          className={`arabic-text ${fontCls} text-3xl sm:text-[2.6rem] text-[var(--qm-ink)] leading-relaxed`}
+          className={`arabic-text ${fontCls} text-3xl sm:text-[2.7rem] text-[var(--qm-ink)] leading-relaxed`}
           lang="ar"
         >
           {isIndopak ? 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ' : 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'}
         </p>
-        <svg viewBox="0 0 28 28" className="w-5 h-5 text-[var(--qm-gold)] hidden sm:block opacity-75" aria-hidden="true">
-          <path d="M14 2 L17 11 L26 14 L17 17 L14 26 L11 17 L2 14 L11 11 Z" fill="none" stroke="currentColor" strokeWidth="1.2" />
+        <svg viewBox="0 0 36 28" className="w-7 h-5.5 text-[var(--qm-gold)] hidden sm:block opacity-80 shrink-0" aria-hidden="true">
+          <path d="M14 3 L17.5 10.5 L25 14 L17.5 17.5 L14 25 L10.5 17.5 L3 14 L10.5 10.5 Z" fill="var(--qm-gold-soft)" stroke="currentColor" strokeWidth="1.1" />
+          <circle cx="14" cy="14" r="2" fill="currentColor" />
+          <line x1="26" y1="14" x2="36" y2="14" stroke="currentColor" strokeWidth="1" strokeOpacity="0.6" />
         </svg>
       </div>
       <IslamicDivider className="max-w-sm mx-auto mt-3" />

@@ -15,6 +15,7 @@ import {
   toBnDigits,
 } from '../lib/islamicTools';
 import type { AsrSchool, PrayerCalcMethod } from '../types/quran';
+import { CornerArabesque } from '../components/Ornaments';
 
 export const ToolsView: React.FC = () => {
   const { settings, updateSettings, showToast } = useApp();
@@ -338,8 +339,12 @@ export const ToolsView: React.FC = () => {
         </section>
 
         {/* Interactive Qibla Compass */}
-        <section className="lg:col-span-6 rounded-2xl qm-card p-6 flex flex-col items-center justify-between text-center space-y-4">
-          <div className="w-full flex items-center justify-between">
+        <section className="lg:col-span-6 rounded-2xl qm-folio-frame qm-pattern-subtle p-6 sm:p-7 flex flex-col items-center justify-between text-center space-y-4">
+          <CornerArabesque position="tl" />
+          <CornerArabesque position="tr" />
+          <CornerArabesque position="bl" />
+          <CornerArabesque position="br" />
+          <div className="relative z-10 w-full flex items-center justify-between">
             <div className="text-left">
               <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
                 Qibla Compass
@@ -513,7 +518,7 @@ export const ToolsView: React.FC = () => {
                 key={i}
                 className={`rounded-lg py-2 px-1 text-center border tabular-nums ${
                   cell.isToday
-                    ? 'border-[var(--qm-primary)] bg-[var(--qm-primary)] text-[var(--qm-primary-ink)]'
+                    ? 'border-[var(--qm-gold)] bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] shadow-sm ring-1 ring-[var(--qm-gold)]/50'
                     : 'border-[var(--qm-border)] bg-[var(--qm-bg)]/60 text-[var(--qm-ink)]'
                 }`}
               >

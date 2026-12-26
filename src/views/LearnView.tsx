@@ -384,14 +384,18 @@ export const LearnView: React.FC = () => {
                 {getDisplayArabicText(currentAyah, settings.arabicFont)}
               </p>
               {settings.showTransliteration && (
-                <p className="font-bengali text-sm text-[var(--qm-primary)] leading-relaxed">
-                  উচ্চারণ:{' '}
-                  {getBengaliPronunciation(
-                    currentAyah.verseKey,
-                    getDisplayArabicText(currentAyah, settings.arabicFont),
-                    bnTranslitMap
-                  ).text}
-                </p>
+                <div className="qm-pronunciation-box px-3.5 py-2.5">
+                  <p className="font-bengali text-sm text-[var(--qm-primary)] leading-relaxed">
+                    <span className="text-[11px] font-semibold tracking-wide text-[var(--qm-gold)] mr-1.5">
+                      উচ্চারণ:
+                    </span>
+                    {getBengaliPronunciation(
+                      currentAyah.verseKey,
+                      getDisplayArabicText(currentAyah, settings.arabicFont),
+                      bnTranslitMap
+                    ).text}
+                  </p>
+                </div>
               )}
               <IslamicDivider />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">

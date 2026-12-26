@@ -43,7 +43,7 @@ export const MiniAudioPlayer: React.FC = () => {
       {/* Ultra-thin live progress hairline */}
       <div className="h-[2px] w-full bg-[var(--qm-surface-alt)] overflow-hidden">
         <div
-          className="h-full bg-gradient-to-r from-[var(--qm-primary)] to-[var(--qm-gold)] transition-[width] duration-150"
+          className="h-full bg-gradient-to-r from-[var(--qm-primary)] via-[var(--qm-gold)] to-[var(--qm-primary)] transition-[width] duration-150"
           style={{ width: `${progressPct}%` }}
         />
       </div>
@@ -54,12 +54,20 @@ export const MiniAudioPlayer: React.FC = () => {
         </div>
 
         <button
-          onClick={() => (audio.ayahNumber > 0 ? openSurah(audio.surahId, audio.ayahNumber) : setActiveTab('audio'))}
+          onClick={() =>
+            audio.isBismillah
+              ? setActiveTab('audio')
+              : audio.ayahNumber > 0
+              ? openSurah(audio.surahId, audio.ayahNumber)
+              : setActiveTab('audio')
+          }
           className="min-w-0 flex-1 text-left cursor-pointer"
         >
           <p className="text-sm font-semibold text-[var(--qm-ink)] truncate">
             {surah ? surah.nameSimple : `Surah ${audio.surahId}`}
-            {audio.ayahNumber > 0
+            {audio.isBismillah
+              ? ' · Bismillah'
+              : audio.ayahNumber > 0
               ? (() => {
                   const info = getDisplayAyahInfo(audio.surahId, audio.ayahNumber);
                   return info.isOpeningBismillah ? ' · Bismillah' : ` · Ayah ${info.label}`;

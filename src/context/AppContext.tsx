@@ -37,7 +37,8 @@ export interface AudioState {
   isLoading: boolean;
   mode: 'ayah' | 'surah';
   surahId: number;
-  ayahNumber: number; // 0 if full surah mode
+  ayahNumber: number; // 0 when reciting opening Bismillah or monolithic offline MP3
+  isBismillah: boolean; // true while reciting opening Bismillah before Surah 2-114 (except 9)
   reciterId: number;
   currentTime: number;
   duration: number;
@@ -537,6 +538,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const wordAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioCacheMapRef = useRef<Map<string, Map<number, string>>>(new Map());
   const repeatCounterRef = useRef<number>(0);
+  const playRequestIdRef = useRef<number>(0);
 
   const [audio, setAudio] = useState<AudioState>({
     isPlaying: false,
@@ -544,6 +546,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     mode: 'ayah',
     surahId: 1,
     ayahNumber: 0,
+    isBismillah: false,
     reciterId: settings.reciterId,
     currentTime: 0,
     duration: 0,
@@ -581,8 +584,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
-  const playAyah = useCallback(
-    async (surahId: number, ayahNumber: number, reciterOverride?: number) => {
+  const tryPlayCachedFullSurah = useCallback(
+    async (surahId: number, reciterId: number, reqId: number): Promise<boolean> => {
+      try {
+        const url = await fetchFullSurahAudioUrl(surahId, reciterId);
+        if (!url || reqId !== playRequestIdRef.current) return false;
+        const cache = await caches.open('quran-majid-audio-v1');
+        const hit = await cache.match(url);
+        if (!hit || reqId !== playRequestIdRef.current) return false;
+        if (!audioRef.current) audioRef.current = new Audio();
+        const el = audioRef.current;
+        el.src = url;
+        el.playbackRate = audioStateRef.current.speed;
+        await el.play();
+        if (reqId !== playRequestIdRef.current) return true;
+        setAudio((prev) => ({
+          ...prev,
+          isPlaying: true,
+          isLoading: false,
+          mode: 'surah',
+          surahId,
+          ayahNumber: 0,
+          isBismillah: false,
+          error: null,
+        }));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    []
+  );
+
+  const playAyahInternal = useCallback(
+    async (
+      surahId: number,
+      ayahNumber: number,
+      reciterOverride: number | undefined,
+      mode: 'ayah' | 'surah'
+    ) => {
+      const reqId = ++playRequestIdRef.current;
       const reciterId = reciterOverride ?? audioStateRef.current.reciterId;
       if (!audioRef.current) audioRef.current = new Audio();
       const el = audioRef.current;
@@ -591,9 +632,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         isLoading: true,
         error: null,
-        mode: 'ayah',
+        mode,
         surahId,
         ayahNumber,
+        isBismillah: false,
         reciterId,
       }));
 
@@ -602,12 +644,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         let map = audioCacheMapRef.current.get(key);
         if (!map) {
           map = await fetchSurahAudioMap(surahId, reciterId);
-          audioCacheMapRef.current.set(key, map);
+          if (map.size > 0) audioCacheMapRef.current.set(key, map);
         }
+        if (reqId !== playRequestIdRef.current) return;
         const url = map.get(ayahNumber) || buildDirectAyahAudioFallback(surahId, ayahNumber, reciterId);
         el.src = url;
         el.playbackRate = audioStateRef.current.speed;
         await el.play();
+        if (reqId !== playRequestIdRef.current) return;
         logRecentRecitation(surahId, ayahNumber, reciterId);
         setAudio((prev) => ({ ...prev, isPlaying: true, isLoading: false, error: null }));
 
@@ -625,6 +669,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
         }
       } catch {
+        if (reqId !== playRequestIdRef.current) return;
+        if (mode === 'surah' && !navigator.onLine) {
+          const ok = await tryPlayCachedFullSurah(surahId, reciterId, reqId);
+          if (ok) return;
+        }
         setAudio((prev) => ({
           ...prev,
           isPlaying: false,
@@ -633,12 +682,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }));
       }
     },
-    [logRecentRecitation]
+    [logRecentRecitation, tryPlayCachedFullSurah]
   );
 
-  const playSurah = useCallback(
-    async (surahId: number, reciterOverride?: number) => {
-      const reciterId = reciterOverride ?? audioStateRef.current.reciterId;
+  const playAyah = useCallback(
+    async (surahId: number, ayahNumber: number, reciterOverride?: number) => {
+      await playAyahInternal(surahId, ayahNumber, reciterOverride, 'ayah');
+    },
+    [playAyahInternal]
+  );
+
+  const playOpeningBismillah = useCallback(
+    async (surahId: number, reciterId: number) => {
+      const reqId = ++playRequestIdRef.current;
       if (!audioRef.current) audioRef.current = new Audio();
       const el = audioRef.current;
 
@@ -649,19 +705,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         mode: 'surah',
         surahId,
         ayahNumber: 0,
+        isBismillah: true,
         reciterId,
       }));
 
       try {
-        const url = await fetchFullSurahAudioUrl(surahId, reciterId);
-        if (!url) {
-          // Graceful fallback to ayah-by-ayah playback
-          await playAyah(surahId, 1, reciterId);
-          return;
+        const key = `1:${reciterId}`;
+        let map = audioCacheMapRef.current.get(key);
+        if (!map) {
+          map = await fetchSurahAudioMap(1, reciterId);
+          if (map.size > 0) audioCacheMapRef.current.set(key, map);
         }
+        if (reqId !== playRequestIdRef.current) return;
+        const url = map.get(1) || buildDirectAyahAudioFallback(1, 1, reciterId);
         el.src = url;
         el.playbackRate = audioStateRef.current.speed;
         await el.play();
+        if (reqId !== playRequestIdRef.current) return;
         logRecentRecitation(surahId, 0, reciterId);
         setAudio((prev) => ({ ...prev, isPlaying: true, isLoading: false, error: null }));
 
@@ -669,27 +729,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const surahMeta = surahsRef.current.find((s) => s.id === surahId);
           const reciterMeta = RECITERS.find((r) => r.id === reciterId);
           navigator.mediaSession.metadata = new MediaMetadata({
-            title: surahMeta ? `Surah ${surahMeta.nameSimple}` : `Surah ${surahId}`,
+            title: surahMeta ? `${surahMeta.nameSimple} · Bismillah` : `Surah ${surahId} · Bismillah`,
             artist: reciterMeta?.name || 'Quran Recitation',
             album: 'QURAN MAJID',
           });
         }
       } catch {
-        setAudio((prev) => ({
-          ...prev,
-          isPlaying: false,
-          isLoading: false,
-          error: 'Full Surah audio failed to load. Try Ayah-by-Ayah mode or check network.',
-        }));
+        if (reqId !== playRequestIdRef.current) return;
+        if (!navigator.onLine) {
+          const ok = await tryPlayCachedFullSurah(surahId, reciterId, reqId);
+          if (ok) return;
+        }
+        // Gracefully proceed to Ayah 1 if Bismillah stream fails
+        await playAyahInternal(surahId, 1, reciterId, 'surah');
       }
     },
-    [logRecentRecitation, playAyah]
+    [logRecentRecitation, playAyahInternal, tryPlayCachedFullSurah]
+  );
+
+  const playSurah = useCallback(
+    async (surahId: number, reciterOverride?: number) => {
+      const reciterId = reciterOverride ?? audioStateRef.current.reciterId;
+      repeatCounterRef.current = 0;
+      // Authentically recite Bismillah before every Surah except Surah 9 (At-Tawbah).
+      // Surah 1 (Al-Fatihah) already has Bismillah as canonical verse 1:1, so avoid repeating it twice.
+      const surahMeta = surahsRef.current.find((s) => s.id === surahId);
+      const shouldPlayBismillah =
+        surahId !== 1 && surahId !== 9 && (surahMeta ? surahMeta.bismillahPre : true);
+      if (shouldPlayBismillah) {
+        await playOpeningBismillah(surahId, reciterId);
+      } else {
+        await playAyahInternal(surahId, 1, reciterId, 'surah');
+      }
+    },
+    [playAyahInternal, playOpeningBismillah]
   );
 
   const togglePlayPause = useCallback(() => {
     const el = audioRef.current;
     if (!el || !el.src) {
-      playAyah(audioStateRef.current.surahId || 1, audioStateRef.current.ayahNumber || 1);
+      const st = audioStateRef.current;
+      if (st.ayahNumber > 0) {
+        playAyahInternal(st.surahId || 1, st.ayahNumber, st.reciterId, st.mode);
+      } else {
+        playSurah(st.surahId || 1, st.reciterId);
+      }
       return;
     }
     if (el.paused) {
@@ -699,9 +783,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       el.pause();
       setAudio((prev) => ({ ...prev, isPlaying: false }));
     }
-  }, [playAyah]);
+  }, [playAyahInternal, playSurah]);
 
   const stopAudio = useCallback(() => {
+    playRequestIdRef.current += 1;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -710,6 +795,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...prev,
       isPlaying: false,
       ayahNumber: 0,
+      isBismillah: false,
       currentTime: 0,
       duration: 0,
       error: null,
@@ -719,32 +805,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const nextAyah = useCallback(() => {
     const st = audioStateRef.current;
     const meta = surahsRef.current.find((s) => s.id === st.surahId);
-    if (st.mode === 'surah') {
+    if (st.isBismillah) {
+      playAyahInternal(st.surahId, 1, st.reciterId, 'surah');
+      return;
+    }
+    if (st.mode === 'surah' && st.ayahNumber === 0) {
       const nextS = st.surahId < 114 ? st.surahId + 1 : 1;
       playSurah(nextS, st.reciterId);
       return;
     }
     if (meta && st.ayahNumber < meta.versesCount) {
-      playAyah(st.surahId, st.ayahNumber + 1, st.reciterId);
+      playAyahInternal(st.surahId, st.ayahNumber + 1, st.reciterId, st.mode);
     } else if (st.surahId < 114) {
-      playAyah(st.surahId + 1, 1, st.reciterId);
+      if (st.mode === 'surah') playSurah(st.surahId + 1, st.reciterId);
+      else playAyah(st.surahId + 1, 1, st.reciterId);
     }
-  }, [playAyah, playSurah]);
+  }, [playAyah, playAyahInternal, playSurah]);
 
   const prevAyah = useCallback(() => {
     const st = audioStateRef.current;
-    if (st.mode === 'surah') {
+    if (st.isBismillah) {
+      const prevS = st.surahId > 1 ? st.surahId - 1 : 114;
+      playSurah(prevS, st.reciterId);
+      return;
+    }
+    if (st.mode === 'surah' && st.ayahNumber === 0) {
       const prevS = st.surahId > 1 ? st.surahId - 1 : 114;
       playSurah(prevS, st.reciterId);
       return;
     }
     if (st.ayahNumber > 1) {
-      playAyah(st.surahId, st.ayahNumber - 1, st.reciterId);
+      playAyahInternal(st.surahId, st.ayahNumber - 1, st.reciterId, st.mode);
+    } else if (st.mode === 'surah' && st.surahId !== 1 && st.surahId !== 9) {
+      playOpeningBismillah(st.surahId, st.reciterId);
     } else if (st.surahId > 1) {
       const prevMeta = surahsRef.current.find((s) => s.id === st.surahId - 1);
-      playAyah(st.surahId - 1, prevMeta?.versesCount || 1, st.reciterId);
+      playAyahInternal(st.surahId - 1, prevMeta?.versesCount || 1, st.reciterId, st.mode);
     }
-  }, [playAyah, playSurah]);
+  }, [playAyahInternal, playOpeningBismillah, playSurah]);
 
   const seekAudio = useCallback((seconds: number) => {
     if (audioRef.current && Number.isFinite(seconds)) {
@@ -793,34 +891,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const onEnded = () => {
       const st = audioStateRef.current;
-      if (st.mode === 'ayah') {
-        if (st.repeatAyah === 'loop') {
-          el.currentTime = 0;
-          el.play().catch(() => undefined);
-          return;
-        }
-        if (st.repeatAyah === '3x' && repeatCounterRef.current < 2) {
-          repeatCounterRef.current += 1;
-          el.currentTime = 0;
-          el.play().catch(() => undefined);
-          return;
-        }
+      // Opening Bismillah completed -> immediately begin Ayah 1 of the Surah
+      if (st.isBismillah) {
         repeatCounterRef.current = 0;
-        const meta = surahsRef.current.find((s) => s.id === st.surahId);
-        if (meta && st.ayahNumber < meta.versesCount) {
-          playAyah(st.surahId, st.ayahNumber + 1, st.reciterId);
-        } else if (st.repeatSurah) {
-          playAyah(st.surahId, 1, st.reciterId);
-        } else {
-          setAudio((prev) => ({ ...prev, isPlaying: false }));
-        }
-      } else {
+        playAyahInternal(st.surahId, 1, st.reciterId, 'surah');
+        return;
+      }
+      // Monolithic offline cached Surah MP3 fallback
+      if (st.mode === 'surah' && st.ayahNumber === 0) {
         if (st.repeatSurah) {
           el.currentTime = 0;
           el.play().catch(() => undefined);
         } else {
           setAudio((prev) => ({ ...prev, isPlaying: false }));
         }
+        return;
+      }
+      if (st.repeatAyah === 'loop') {
+        el.currentTime = 0;
+        el.play().catch(() => undefined);
+        return;
+      }
+      if (st.repeatAyah === '3x' && repeatCounterRef.current < 2) {
+        repeatCounterRef.current += 1;
+        el.currentTime = 0;
+        el.play().catch(() => undefined);
+        return;
+      }
+      repeatCounterRef.current = 0;
+      const meta = surahsRef.current.find((s) => s.id === st.surahId);
+      if (meta && st.ayahNumber < meta.versesCount) {
+        playAyahInternal(st.surahId, st.ayahNumber + 1, st.reciterId, st.mode);
+      } else if (st.repeatSurah) {
+        if (st.mode === 'surah' && st.surahId !== 1 && st.surahId !== 9) {
+          playOpeningBismillah(st.surahId, st.reciterId);
+        } else {
+          playAyahInternal(st.surahId, 1, st.reciterId, st.mode);
+        }
+      } else {
+        setAudio((prev) => ({ ...prev, isPlaying: false }));
       }
     };
 
@@ -849,7 +958,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       el.removeEventListener('pause', onPause);
       el.removeEventListener('play', onPlay);
     };
-  }, [nextAyah, playAyah, prevAyah]);
+  }, [nextAyah, playAyahInternal, playOpeningBismillah, prevAyah]);
 
   const replaceAllUserData = useCallback(() => {
     setSettings(localStore.loadSettings());

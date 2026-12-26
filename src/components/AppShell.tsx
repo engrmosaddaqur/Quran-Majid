@@ -14,7 +14,7 @@ import { useApp } from '../context/AppContext';
 import { useOnlineStatus } from '../hooks/usePWAInstall';
 import { t } from '../lib/i18n';
 import type { AppTab } from '../types/quran';
-import { BrandStarMark } from './Ornaments';
+import { BrandStarMark, IslamicDivider } from './Ornaments';
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { activeTab, setActiveTab, setSearchOpen, settings, toastMessage, audio } = useApp();
@@ -42,8 +42,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--qm-bg)] text-[var(--qm-ink)] transition-colors duration-200">
       {/* Desktop & Mobile Top Bar — strictly 3 clean zones */}
-      <header className="sticky top-0 z-30 h-14 border-b border-[var(--qm-border)] bg-[var(--qm-surface)]/92 backdrop-blur-md pt-safe">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
+      <header className="sticky top-0 z-30 border-b border-[var(--qm-gold-line)]/50 bg-[var(--qm-surface)]/92 backdrop-blur-md pt-safe">
+        <div className="qm-top-gild" aria-hidden="true" />
+        <div className="max-w-7xl mx-auto h-14 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
           {/* Zone 1: Single-line Wordmark */}
           <button
             onClick={() => setActiveTab('home')}
@@ -74,7 +75,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 >
                   {link.label}
                   {active && (
-                    <span className="absolute left-0 right-0 -bottom-[17px] h-[2px] bg-gradient-to-r from-[var(--qm-primary)] via-[var(--qm-gold)] to-[var(--qm-primary)]" />
+                    <span className="absolute left-0 right-0 -bottom-[17px] flex items-center justify-center">
+                      <span className="h-[2px] w-full bg-gradient-to-r from-[var(--qm-primary)] via-[var(--qm-gold)] to-[var(--qm-primary)]" />
+                      <span
+                        className="absolute w-1.5 h-1.5 bg-[var(--qm-gold)] rotate-45"
+                        aria-hidden="true"
+                      />
+                    </span>
                   )}
                 </button>
               );
@@ -130,9 +137,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </main>
 
       {/* Quiet Editorial Footer (Desktop) */}
-      <footer className="hidden md:block border-t border-[var(--qm-border)] bg-[var(--qm-surface)]/50 mt-auto">
+      <footer className="hidden md:block bg-[var(--qm-surface)]/45 mt-auto">
+        <div className="max-w-7xl mx-auto px-8">
+          <IslamicDivider />
+        </div>
         <div className="max-w-7xl mx-auto px-8 py-5 flex items-center justify-between gap-4 text-xs text-[var(--qm-ink-muted)]">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
+            <BrandStarMark className="w-4 h-4 text-[var(--qm-primary)] opacity-80" />
             <span className="font-semibold text-[var(--qm-ink)]">QURAN MAJID</span>
             <span aria-hidden="true">·</span>
             <span>Version 1.0.0</span>

@@ -58,6 +58,7 @@ import {
   CornerArabesque,
   IndopakAyahCircle,
   IslamicDivider,
+  SurahHeaderCartouche,
   SurahNumberEmblem,
 } from '../components/Ornaments';
 
@@ -572,7 +573,7 @@ export const QuranView: React.FC = () => {
         {/* Compact Reader Toolbar */}
         <div
           className={`sticky ${
-            isFullscreen ? 'top-0' : 'top-14'
+            isFullscreen ? 'top-0' : 'top-[58px]'
           } z-20 rounded-xl qm-card overflow-hidden`}
         >
           {/* Thin Reading Progress Hairline */}
@@ -866,40 +867,20 @@ export const QuranView: React.FC = () => {
 
         {/* Surah Header Banner (Illuminated Folio Cartouche) */}
         {activeSurah && settings.readerLayout !== 'page' && (
-          <div className="rounded-2xl qm-folio-frame qm-pattern-subtle p-7 sm:p-10 text-center">
-            <CornerArabesque position="tl" />
-            <CornerArabesque position="tr" />
-            <CornerArabesque position="bl" />
-            <CornerArabesque position="br" />
-            <div className="relative z-10">
-              <p className="text-xs font-medium text-[var(--qm-gold)] tracking-wide tabular-nums">
-                Surah {activeSurah.id} · {activeSurah.revelationPlace === 'makkah' ? tr.makki : tr.madani} ·{' '}
-                {activeSurah.versesCount} Ayahs · Pages {activeSurah.pages[0]}–{activeSurah.pages[1]}
-              </p>
-              <h1
-                className={`arabic-text ${arabicFontClass} text-4xl sm:text-5xl text-[var(--qm-ink)] mt-2.5 leading-tight`}
-                lang="ar"
-              >
-                سورة {activeSurah.nameArabic}
-              </h1>
-              <IslamicDivider className="max-w-xs mx-auto my-3" />
-              <p className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
-                {activeSurah.nameSimple} — {activeSurah.nameEnglishMeaning}
-              </p>
-              <p className="font-bengali text-sm text-[var(--qm-ink-muted)] mt-0.5">
-                {activeSurah.nameBengali}
-              </p>
-
-              {/* Translator attribution */}
-              {(showBn || showEn) && (
-                <p className="text-[11px] text-[var(--qm-ink-muted)] mt-3.5">
-                  {showBn ? `BN: ${bnEdition?.name}` : ''}
-                  {showBn && showEn ? ' · ' : ''}
-                  {showEn ? `EN: ${enEdition?.name}` : ''}
-                </p>
-              )}
-            </div>
-          </div>
+          <SurahHeaderCartouche
+            surahNumber={activeSurah.id}
+            nameArabic={activeSurah.nameArabic}
+            nameSimple={activeSurah.nameSimple}
+            nameMeaning={activeSurah.nameEnglishMeaning}
+            nameBengali={activeSurah.nameBengali}
+            metaLine={`${activeSurah.revelationPlace === 'makkah' ? tr.makki : tr.madani} · ${activeSurah.versesCount} Ayahs · Pages ${activeSurah.pages[0]}–${activeSurah.pages[1]}`}
+            attribution={
+              showBn || showEn
+                ? `${showBn ? `BN: ${bnEdition?.name}` : ''}${showBn && showEn ? ' · ' : ''}${showEn ? `EN: ${enEdition?.name}` : ''}`
+                : undefined
+            }
+            arabicFontClass={arabicFontClass}
+          />
         )}
 
         {/* Loading / Error States */}
@@ -985,7 +966,7 @@ export const QuranView: React.FC = () => {
                   return (
                     <React.Fragment key={ayah.verseKey}>
                       {showInlineSurahStart && sMeta && (
-                        <span className="block my-5 py-3 border-y-2 border-[var(--qm-gold)]/55 text-center bg-[var(--qm-gold-soft)]/45 rounded-lg">
+                        <span className="block my-6 py-4 px-3 border border-[var(--qm-gold-line)] text-center bg-[var(--qm-gold-soft)]/50 rounded-xl shadow-[inset_0_0_0_3px_var(--qm-surface),inset_0_0_0_4px_var(--qm-gold-line)]">
                           <span className={`block ${arabicFontClass} text-2xl sm:text-3xl text-[var(--qm-ink)] leading-snug`}>
                             سورة {sMeta.nameArabic}
                           </span>
@@ -1486,7 +1467,7 @@ export const QuranView: React.FC = () => {
 
                   {/* Bengali Pronunciation Guide (বাংলা উচ্চারণ) */}
                   {settings.showTransliteration && bnPron.text && (
-                    <div className="mb-3 rounded-lg bg-[var(--qm-primary-soft)]/55 border-l-2 border-[var(--qm-primary)] px-3.5 py-2.5">
+                    <div className="mb-3 qm-pronunciation-box px-3.5 py-2.5">
                       <p className="font-bengali text-[14px] text-[var(--qm-primary)] leading-relaxed">
                         <span className="text-[11px] font-semibold tracking-wide text-[var(--qm-gold)] mr-1.5">
                           উচ্চারণ:

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BookOpen,
   CheckCircle2,
   Download,
   Loader2,
@@ -11,13 +12,31 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { RECITERS, getDisplayAyahInfo } from '../lib/catalog';
-import { cacheAudioForSurah, getCachedAudioMap, getCachedAudioUrls } from '../lib/quranApi';
 import {
+  RECITERS,
+  getArabicFontClass,
+  getDisplayArabicText,
+  getDisplayAyahInfo,
+  splitFatihahLastAyahForMushaf,
+} from '../lib/catalog';
+import { getBengaliPronunciation } from '../lib/bnTranslit';
+import {
+  cacheAudioForSurah,
+  fetchSurahAyahs,
+  getCachedAudioMap,
+  getCachedAudioUrls,
+} from '../lib/quranApi';
+import type { AyahData } from '../types/quran';
+import {
+  AyahMedallion,
+  CornerArabesque,
   IlluminatedArchBackdrop,
+  IndopakAyahCircle,
+  IslamicDivider,
   SurahNumberEmblem,
   WaveformBars,
 } from '../components/Ornaments';
+import audioSanctuaryBg from '../assets/images/audio_sanctuary_bg_1798288681469.jpg';
 
 function fmtTime(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '0:00';
@@ -30,6 +49,8 @@ export const AudioView: React.FC = () => {
   const {
     surahs,
     audio,
+    settings,
+    bnTranslitMap,
     progress,
     playSurah,
     playAyah,
@@ -41,6 +62,7 @@ export const AudioView: React.FC = () => {
     setRepeatSurah,
     setAudioSpeed,
     updateSettings,
+    openSurah,
     showToast,
   } = useApp();
 
@@ -49,6 +71,9 @@ export const AudioView: React.FC = () => {
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [cachedUrls, setCachedUrls] = useState<string[]>([]);
   const [cachedMap, setCachedMap] = useState<Record<string, string>>(() => getCachedAudioMap());
+  const [activeSurahAyahs, setActiveSurahAyahs] = useState<AyahData[]>([]);
+  const [bismillahAyah, setBismillahAyah] = useState<AyahData | null>(null);
+  const [ayahLoading, setAyahLoading] = useState(false);
 
   useEffect(() => {
     getCachedAudioUrls().then((urls) => {
@@ -61,8 +86,53 @@ export const AudioView: React.FC = () => {
     setSelectedReciter(audio.reciterId);
   }, [audio.reciterId]);
 
+  // Preload Surah 1:1 (Bismillah) with verified translations matching user editions
+  useEffect(() => {
+    let alive = true;
+    fetchSurahAyahs(1, settings.bnEditionId, settings.enEditionId)
+      .then((list) => {
+        if (alive && list.length > 0) setBismillahAyah(list[0]);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [settings.bnEditionId, settings.enEditionId]);
+
+  // Keep active Surah verses loaded so whichever ayah plays is displayed live
+  useEffect(() => {
+    let alive = true;
+    setAyahLoading(true);
+    fetchSurahAyahs(audio.surahId, settings.bnEditionId, settings.enEditionId)
+      .then((list) => {
+        if (alive) {
+          setActiveSurahAyahs(list);
+          setAyahLoading(false);
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setActiveSurahAyahs([]);
+          setAyahLoading(false);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [audio.surahId, settings.bnEditionId, settings.enEditionId]);
+
   const currentSurah = surahs.find((s) => s.id === audio.surahId) || surahs[0];
   const currentReciter = RECITERS.find((r) => r.id === selectedReciter) || RECITERS[0];
+  const arabicFontClass = getArabicFontClass(settings.arabicFont);
+  const showBn = settings.languageMode === 'ar-bn' || settings.languageMode === 'ar-bn-en';
+  const showEn = settings.languageMode === 'ar-en' || settings.languageMode === 'ar-bn-en';
+
+  const currentPlayingAyah: AyahData | null = audio.isBismillah
+    ? bismillahAyah
+    : audio.ayahNumber > 0
+    ? activeSurahAyahs.find((a) => a.ayahNumber === audio.ayahNumber) || null
+    : null;
+  const shouldShowLiveAyah = audio.isBismillah || audio.ayahNumber > 0;
 
   const filtered = surahs.filter((s) => {
     const q = filter.trim().toLowerCase();
@@ -110,13 +180,22 @@ export const AudioView: React.FC = () => {
 
       {/* Main Studio Player Card — Emerald Sanctuary */}
       <section className="relative overflow-hidden rounded-2xl qm-sanctuary p-6 sm:p-9 space-y-6">
-        <div className="absolute inset-0 qm-pattern-bg opacity-35 pointer-events-none" aria-hidden="true" />
+        <img
+          src={audioSanctuaryBg}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover object-right opacity-85 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 qm-sanctuary-scrim pointer-events-none" aria-hidden="true" />
+        <div className="absolute inset-0 qm-pattern-bg opacity-20 pointer-events-none" aria-hidden="true" />
         <div
-          className="absolute -top-20 -right-20 w-72 h-72 rounded-full pointer-events-none opacity-25"
+          className="absolute -top-20 -right-20 w-72 h-72 rounded-full pointer-events-none opacity-22"
           style={{ background: 'radial-gradient(circle, #e5c97f 0%, transparent 70%)' }}
           aria-hidden="true"
         />
-        <IlluminatedArchBackdrop className="hidden sm:block absolute right-4 bottom-0 w-72 h-56 text-[#e5c97f] opacity-55" />
+        <IlluminatedArchBackdrop className="hidden sm:block absolute right-4 bottom-0 w-72 h-56 text-[#e5c97f] opacity-30" />
+        <div className="qm-sanctuary-frame" aria-hidden="true" />
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -131,7 +210,9 @@ export const AudioView: React.FC = () => {
             </h2>
             <p className="text-sm text-white/80">
               {currentReciter.name} ·{' '}
-              {audio.ayahNumber > 0
+              {audio.isBismillah
+                ? 'Bismillah'
+                : audio.ayahNumber > 0
                 ? (() => {
                     const info = getDisplayAyahInfo(audio.surahId, audio.ayahNumber);
                     return info.isOpeningBismillah ? 'Bismillah' : `Ayah ${info.label}`;
@@ -261,6 +342,173 @@ export const AudioView: React.FC = () => {
         )}
       </section>
 
+      {/* Live Currently-Playing Ayah Card */}
+      {shouldShowLiveAyah && (
+        <section className="rounded-2xl qm-folio-frame qm-pattern-subtle p-6 sm:p-8 space-y-4">
+          <CornerArabesque position="tl" />
+          <CornerArabesque position="tr" />
+          <CornerArabesque position="bl" />
+          <CornerArabesque position="br" />
+          <div className="relative z-10 space-y-4">
+            {(() => {
+              const info = audio.isBismillah
+                ? getDisplayAyahInfo(1, 1)
+                : getDisplayAyahInfo(audio.surahId, audio.ayahNumber);
+              const isBis = audio.isBismillah || info.isOpeningBismillah;
+              const fallbackBisAr =
+                settings.arabicFont === 'indopak'
+                  ? 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ'
+                  : 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
+              const displayAr = currentPlayingAyah
+                ? getDisplayArabicText(currentPlayingAyah, settings.arabicFont)
+                : isBis
+                ? fallbackBisAr
+                : '';
+              const split67 =
+                !isBis && info.isCombined67 ? splitFatihahLastAyahForMushaf(displayAr) : null;
+              const bnPron = displayAr
+                ? getBengaliPronunciation(
+                    isBis ? '1:1' : `${audio.surahId}:${audio.ayahNumber}`,
+                    displayAr,
+                    bnTranslitMap
+                  )
+                : { text: '' };
+
+              return (
+                <>
+                  <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--qm-border)]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {isBis ? (
+                        <span
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--qm-gold-soft)] text-[var(--qm-gold)] shrink-0"
+                          aria-hidden="true"
+                        >
+                          <svg viewBox="0 0 28 28" className="w-4 h-4">
+                            <path
+                              d="M14 2 L17 11 L26 14 L17 17 L14 26 L11 17 L2 14 L11 11 Z"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.6"
+                            />
+                          </svg>
+                        </span>
+                      ) : (
+                        <AyahMedallion
+                          number={info.shortNum}
+                          label={info.isCombined67 ? info.arabicLabel : undefined}
+                          size="sm"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[var(--qm-gold)] font-bengali truncate">
+                          {isBis
+                            ? settings.uiLanguage === 'en'
+                              ? 'Bismillah · Opening Invocation'
+                              : settings.uiLanguage === 'ar'
+                              ? 'البسملة · افتتاحية'
+                              : 'বিসমিল্লাহ · সূচনা'
+                            : `${currentSurah?.nameSimple || `Surah ${audio.surahId}`} · ${info.verseKeyLabel}`}
+                          {!isBis && info.isCombined67 && (
+                            <span className="ml-1.5 text-[var(--qm-gold)]">(আয়াত ৬ ও ৭ একত্রে)</span>
+                          )}
+                        </p>
+                        <p className="text-[11px] text-[var(--qm-ink-muted)] flex items-center gap-1.5">
+                          <span>{audio.isPlaying ? 'Playing live' : 'Paused'}</span>
+                          <WaveformBars active={audio.isPlaying} className="text-[var(--qm-primary)] scale-75 origin-left" />
+                        </p>
+                      </div>
+                    </div>
+
+                    {!audio.isBismillah && audio.ayahNumber > 0 && (
+                      <button
+                        onClick={() => openSurah(audio.surahId, audio.ayahNumber)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-surface)] text-xs text-[var(--qm-ink)] hover:border-[var(--qm-gold-line)] shrink-0 cursor-pointer"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
+                        <span className="hidden sm:inline">Open in Reader</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {ayahLoading && !displayAr ? (
+                    <div className="py-8 flex items-center justify-center gap-2 text-xs text-[var(--qm-ink-muted)]">
+                      <Loader2 className="w-4 h-4 animate-spin text-[var(--qm-primary)]" />
+                      Loading current ayah…
+                    </div>
+                  ) : (
+                    <>
+                      <p
+                        className={`arabic-text ${arabicFontClass} ${
+                          isBis ? 'text-center' : 'text-right'
+                        } text-[var(--qm-ink)] leading-[2.35]`}
+                        style={{ fontSize: `${Math.max(24, settings.arabicFontSize)}px` }}
+                        lang="ar"
+                      >
+                        {split67 && settings.arabicFont === 'indopak' ? (
+                          <>
+                            {split67[0]}
+                            <IndopakAyahCircle number={6} />
+                            {split67[1]}
+                            <IndopakAyahCircle number={7} />
+                          </>
+                        ) : (
+                          <>
+                            {displayAr}
+                            {settings.arabicFont === 'indopak' && !isBis && (
+                              <IndopakAyahCircle
+                                number={info.shortNum}
+                                label={info.isCombined67 ? info.arabicLabel : undefined}
+                              />
+                            )}
+                          </>
+                        )}
+                      </p>
+
+                      {settings.showTransliteration && bnPron.text && (
+                        <div className="qm-pronunciation-box px-3.5 py-2.5">
+                          <p className="font-bengali text-[14px] text-[var(--qm-primary)] leading-relaxed">
+                            <span className="text-[11px] font-semibold tracking-wide text-[var(--qm-gold)] mr-1.5">
+                              উচ্চারণ:
+                            </span>
+                            {bnPron.text}
+                          </p>
+                        </div>
+                      )}
+
+                      {currentPlayingAyah && (showBn || showEn) && (
+                        <>
+                          <IslamicDivider />
+                          <div className="space-y-2.5">
+                            {showBn && currentPlayingAyah.translationBn && (
+                              <p
+                                className="font-bengali text-[var(--qm-ink)] leading-relaxed"
+                                style={{ fontSize: `${settings.bengaliFontSize}px` }}
+                                lang="bn"
+                              >
+                                {currentPlayingAyah.translationBn}
+                              </p>
+                            )}
+                            {showEn && currentPlayingAyah.translationEn && (
+                              <p
+                                className="text-[var(--qm-ink-muted)] leading-relaxed"
+                                style={{ fontSize: `${settings.englishFontSize}px` }}
+                                lang="en"
+                              >
+                                {currentPlayingAyah.translationEn}
+                              </p>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        </section>
+      )}
+
       {/* Reciter Selector */}
       <section className="space-y-3">
         <h3 className="text-sm font-semibold text-[var(--qm-ink)]">Select Qari / Reciter</h3>
@@ -274,7 +522,7 @@ export const AudioView: React.FC = () => {
                   setSelectedReciter(r.id);
                   updateSettings({ reciterId: r.id });
                   if (audio.isPlaying) {
-                    if (audio.mode === 'surah') playSurah(audio.surahId, r.id);
+                    if (audio.isBismillah) playSurah(audio.surahId, r.id);
                     else playAyah(audio.surahId, Math.max(1, audio.ayahNumber), r.id);
                   }
                 }}
