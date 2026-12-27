@@ -74,6 +74,7 @@ function safeWrite(key: string, value: unknown): void {
 
 
 const INDOPAK_MIGRATED_KEY = 'qm_indopak_default_v1';
+const IFB_HIJRI_MIGRATED_KEY = 'qm_ifb_hijri_default_v1';
 
 export const localStore = {
   loadSettings: (): AppSettings => {
@@ -86,9 +87,18 @@ export const localStore = {
       merged.enEditionId = 'en.sahih';
     }
     try {
+      let dirty = false;
       if (!localStorage.getItem(INDOPAK_MIGRATED_KEY)) {
         merged.arabicFont = 'indopak';
         localStorage.setItem(INDOPAK_MIGRATED_KEY, '1');
+        dirty = true;
+      }
+      if (!localStorage.getItem(IFB_HIJRI_MIGRATED_KEY)) {
+        merged.hijriAdjustmentDays = -1;
+        localStorage.setItem(IFB_HIJRI_MIGRATED_KEY, '1');
+        dirty = true;
+      }
+      if (dirty) {
         safeWrite(KEYS.settings, merged);
       }
     } catch {

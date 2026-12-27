@@ -8,25 +8,37 @@ import {
   calculatePrayerTimes,
   calculateQiblaBearing,
   compassDirectionLabel,
+  formatLocalizedNumber,
   formatMinutesDelta,
   getHijriDateFormatted,
   getNumericHijriParts,
+  localizeCityName,
+  localizeGregorianDate,
+  localizePrayerDesc,
+  localizePrayerMethod,
+  localizePrayerName,
+  localizeTime,
+  localizeWeekdayShort,
   toArDigits,
   toBnDigits,
 } from '../lib/islamicTools';
+import { formatNumber } from '../lib/catalog';
+import { t } from '../lib/i18n';
 import type { AsrSchool, PrayerCalcMethod } from '../types/quran';
 import { CornerArabesque } from '../components/Ornaments';
 
 export const ToolsView: React.FC = () => {
   const { settings, updateSettings, showToast } = useApp();
+  const lang = settings.uiLanguage;
+  const tr = t(lang);
   const [locLoading, setLocLoading] = useState(false);
   const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
   const [compassActive, setCompassActive] = useState(false);
 
   const now = useMemo(() => new Date(), []);
   const hijri = useMemo(
-    () => getHijriDateFormatted(now, settings.uiLanguage),
-    [now, settings.uiLanguage]
+    () => getHijriDateFormatted(now, settings.uiLanguage, settings.hijriAdjustmentDays),
+    [now, settings.uiLanguage, settings.hijriAdjustmentDays]
   );
 
   const schedule = useMemo(
@@ -61,7 +73,7 @@ export const ToolsView: React.FC = () => {
     for (let i = 0; i < firstDay; i++) cells.push(null);
     for (let d = 1; d <= totalDays; d++) {
       const date = new Date(year, month, d);
-      const { day: hNum } = getNumericHijriParts(date);
+      const { day: hNum } = getNumericHijriParts(date, settings.hijriAdjustmentDays);
       const hDay =
         settings.uiLanguage === 'bn'
           ? toBnDigits(hNum)
@@ -71,10 +83,10 @@ export const ToolsView: React.FC = () => {
       cells.push({ gDay: d, hDay, isToday: d === now.getDate() });
     }
     return {
-      monthTitle: now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+      monthTitle: localizeGregorianDate(new Date(year, month, 1), lang, false),
       cells,
     };
-  }, [now, settings.uiLanguage]);
+  }, [now, lang, settings.hijriAdjustmentDays]);
 
   const requestGPS = () => {
     if (!navigator.geolocation) {
@@ -155,12 +167,26 @@ export const ToolsView: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-medium text-[var(--qm-primary)]">Supplementary Islamic Tools</p>
+        <p className="text-xs font-medium text-[var(--qm-primary)]">
+          {lang === 'bn'
+            ? 'সহায়ক ইসলামী টুলস'
+            : lang === 'ar'
+            ? 'أدوات إسلامية مساعدة'
+            : 'Supplementary Islamic Tools'}
+        </p>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5">
-          Prayer Times, Qibla & Hijri Calendar
+          {lang === 'bn'
+            ? 'নামাজের সময়সূচী, কিবলা ও হিজরি ক্যালেন্ডার'
+            : lang === 'ar'
+            ? 'أوقات الصلاة والقبلة والتقويم الهجري'
+            : 'Prayer Times, Qibla & Hijri Calendar'}
         </h1>
         <p className="text-xs text-[var(--qm-ink-muted)] mt-1">
-          Calculated locally on your device. Permissions are requested only when you opt in.
+          {lang === 'bn'
+            ? 'আপনার ডিভাইসেই হিসাব করা হয়। আপনার অনুমতি ছাড়া কোনো লোকেশন নেওয়া হয় না।'
+            : lang === 'ar'
+            ? 'تُحسب محلياً على جهازك. لا يُطلب الإذن إلا عند اختيارك.'
+            : 'Calculated locally on your device. Permissions are requested only when you opt in.'}
         </p>
       </div>
 
@@ -168,7 +194,7 @@ export const ToolsView: React.FC = () => {
       <section className="rounded-2xl qm-card p-5 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
         <div>
           <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
-            City / Location
+            {lang === 'bn' ? 'শহর / অবস্থান' : lang === 'ar' ? 'المدينة / الموقع' : 'City / Location'}
           </label>
           <div className="flex gap-2">
             <select
@@ -186,7 +212,7 @@ export const ToolsView: React.FC = () => {
               )}
               {PRESET_CITIES.map((c) => (
                 <option key={c.name} value={c.name}>
-                  {c.name}
+                  {localizeCityName(c.name, lang)}
                 </option>
               ))}
             </select>
@@ -197,14 +223,14 @@ export const ToolsView: React.FC = () => {
               title="Use GPS location"
             >
               <LocateFixed className="w-3.5 h-3.5" />
-              {locLoading ? '…' : 'GPS'}
+              {locLoading ? '…' : lang === 'bn' ? 'জিপিএস' : 'GPS'}
             </button>
           </div>
         </div>
 
         <div>
           <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
-            Calculation Method
+            {lang === 'bn' ? 'হিসাবের পদ্ধতি' : lang === 'ar' ? 'طريقة الحساب' : 'Calculation Method'}
           </label>
           <select
             value={settings.prayerMethod}
@@ -213,7 +239,7 @@ export const ToolsView: React.FC = () => {
           >
             {Object.values(PRAYER_METHODS).map((m) => (
               <option key={m.id} value={m.id}>
-                {m.name}
+                {localizePrayerMethod(m.id, lang).name}
               </option>
             ))}
           </select>
@@ -221,13 +247,13 @@ export const ToolsView: React.FC = () => {
 
         <div>
           <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
-            Asr Juristic School
+            {lang === 'bn' ? 'আসরের মাজহাব' : lang === 'ar' ? 'مذهب العصر' : 'Asr Juristic School'}
           </label>
           <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg">
             {(
               [
-                ['hanafi', 'Hanafi'],
-                ['shafi', 'Shafi / Standard'],
+                ['hanafi', lang === 'bn' ? 'হানাফি' : lang === 'ar' ? 'حنفي' : 'Hanafi'],
+                ['shafi', lang === 'bn' ? 'শাফেয়ী / সাধারণ' : lang === 'ar' ? 'شافعي / قياسي' : 'Shafi / Standard'],
               ] as Array<[AsrSchool, string]>
             ).map(([val, lbl]) => (
               <button
@@ -252,27 +278,65 @@ export const ToolsView: React.FC = () => {
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
-                Daily Prayer Schedule
+                {lang === 'bn' ? 'দৈনিক নামাজের সময়সূচী' : lang === 'ar' ? 'جدول الصلوات اليومي' : 'Daily Prayer Schedule'}
               </h2>
               <span className="text-xs font-medium text-[var(--qm-gold)] tabular-nums">
-                {schedule.nextPrayer.name} in {formatMinutesDelta(schedule.nextPrayer.inMinutes)}
+                {localizePrayerName(schedule.nextPrayer.name, lang)}{' '}
+                {tr.inPrefix ? `${tr.inPrefix} ` : ''}
+                {formatMinutesDelta(schedule.nextPrayer.inMinutes, lang)}
+                {tr.afterSuffix ? ` ${tr.afterSuffix}` : ''}
               </span>
             </div>
             <p className="text-xs text-[var(--qm-ink-muted)] inline-flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
-              {settings.prayerLocation.name} · {schedule.dateLabel}
+              {localizeCityName(settings.prayerLocation.name, lang)} ·{' '}
+              {(() => {
+                const tz =
+                  typeof settings.prayerLocation.timezoneOffsetHours === 'number'
+                    ? settings.prayerLocation.timezoneOffsetHours
+                    : -now.getTimezoneOffset() / 60;
+                const shifted = new Date(now.getTime() + tz * 3600_000);
+                const cityLocalNoon = new Date(
+                  shifted.getUTCFullYear(),
+                  shifted.getUTCMonth(),
+                  shifted.getUTCDate(),
+                  12,
+                  0,
+                  0
+                );
+                return localizeGregorianDate(cityLocalNoon, lang, true);
+              })()}
             </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-xs tabular-nums">
+            <div className="rounded-xl border border-[var(--qm-border)] bg-[var(--qm-surface-alt)]/70 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <span className="text-[var(--qm-ink-muted)] font-medium">
+                {localizePrayerName('Sehri', lang)}
+              </span>
+              <span className="text-sm font-semibold text-[var(--qm-ink)]">
+                {localizeTime(schedule.sehriEnd, lang)}
+              </span>
+            </div>
+            <div className="rounded-xl border border-[var(--qm-gold-line)]/60 bg-[var(--qm-gold-soft)]/50 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <span className="text-[var(--qm-ink-muted)] font-medium">
+                {localizePrayerName('Iftar', lang)}
+              </span>
+              <span className="text-sm font-semibold text-[var(--qm-gold)]">
+                {localizeTime(schedule.iftar, lang)}
+              </span>
+            </div>
           </div>
 
           <div className="divide-y divide-[var(--qm-border)] border-y border-[var(--qm-border)]">
             {[
-              ['Fajr', schedule.fajr, 'Dawn'],
-              ['Sunrise', schedule.sunrise, 'Shuruq'],
-              ['Dhuhr', schedule.dhuhr, 'Noon'],
-              ['Asr', schedule.asr, settings.asrSchool === 'hanafi' ? 'Afternoon (Hanafi)' : 'Afternoon'],
-              ['Maghrib', schedule.maghrib, 'Sunset'],
-              ['Isha', schedule.isha, 'Night'],
-            ].map(([name, time, desc]) => {
+              ['Fajr', schedule.fajr],
+              ['Sunrise', schedule.sunrise],
+              ['Dhuhr', schedule.dhuhr],
+              ['Asr', schedule.asr],
+              ['Maghrib', schedule.maghrib],
+              ['Isha', schedule.isha],
+            ].map(([name, time]) => {
               const isNext = schedule.nextPrayer.name === name;
               return (
                 <div
@@ -283,12 +347,14 @@ export const ToolsView: React.FC = () => {
                 >
                   <div>
                     <p className={`text-sm font-semibold ${isNext ? 'text-[var(--qm-primary)]' : 'text-[var(--qm-ink)]'}`}>
-                      {name} {isNext ? '· Next' : ''}
+                      {localizePrayerName(name, lang)} {isNext ? `· ${tr.nextLabel}` : ''}
                     </p>
-                    <p className="text-[11px] text-[var(--qm-ink-muted)]">{desc}</p>
+                    <p className="text-[11px] text-[var(--qm-ink-muted)]">
+                      {localizePrayerDesc(name, lang, settings.asrSchool === 'hanafi')}
+                    </p>
                   </div>
                   <span className={`text-base font-semibold tabular-nums ${isNext ? 'text-[var(--qm-primary)]' : 'text-[var(--qm-ink)]'}`}>
-                    {time}
+                    {localizeTime(time, lang)}
                   </span>
                 </div>
               );
@@ -313,11 +379,15 @@ export const ToolsView: React.FC = () => {
             return (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] text-[var(--qm-ink-muted)] tabular-nums">
-                  <span>Fajr ({schedule.fajr})</span>
+                  <span>{localizePrayerName('Fajr', lang)} ({localizeTime(schedule.fajr, lang)})</span>
                   <span className="font-medium text-[var(--qm-primary)]">
-                    {Math.round(pct)}% of prayer day
+                    {lang === 'bn'
+                      ? `${toBnDigits(Math.round(pct))}% সময় অতিবাহিত`
+                      : lang === 'ar'
+                      ? `${toArDigits(Math.round(pct))}% من اليوم`
+                      : `${Math.round(pct)}% of prayer day`}
                   </span>
-                  <span>Isha ({schedule.isha})</span>
+                  <span>{localizePrayerName('Isha', lang)} ({localizeTime(schedule.isha, lang)})</span>
                 </div>
                 <div className="h-1.5 rounded-full bg-[var(--qm-surface-alt)] overflow-hidden">
                   <div
@@ -333,8 +403,13 @@ export const ToolsView: React.FC = () => {
           })()}
 
           <p className="text-[11px] text-[var(--qm-ink-muted)] leading-relaxed">
-            <strong>Method note:</strong> {PRAYER_METHODS[settings.prayerMethod].description}. Local
-            mosque timetables may apply slight precautionary minutes (<em>ihtiyat</em>).
+            <strong>{lang === 'bn' ? 'পদ্ধতি নোট:' : lang === 'ar' ? 'ملاحظة:' : 'Method note:'}</strong>{' '}
+            {localizePrayerMethod(settings.prayerMethod, lang).description}.{' '}
+            {lang === 'bn'
+              ? 'ইসলামিক ফাউন্ডেশন বাংলাদেশের মানদণ্ড অনুসারে সাহরির শেষ সময় ফজরের ১০ মিনিট আগে এবং ইফতার মাগরিবের সময় ধরা হয়েছে।'
+              : lang === 'ar'
+              ? 'يُحسب وقت نهاية السحور قبل الفجر بـ ١٠ دقائق احتياطاً والإفطار عند أذان المغرب.'
+              : <>Sehri ends includes a 10-minute precautionary margin before Fajr (Islamic Foundation Bangladesh standard); Iftar begins at Maghrib/sunset.</>}
           </p>
         </section>
 
@@ -347,11 +422,11 @@ export const ToolsView: React.FC = () => {
           <div className="relative z-10 w-full flex items-center justify-between">
             <div className="text-left">
               <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
-                Qibla Compass
+                {lang === 'bn' ? 'কিবলা কম্পাস' : lang === 'ar' ? 'بوصلة القبلة' : 'Qibla Compass'}
               </h2>
               <p className="text-xs text-[var(--qm-ink-muted)] tabular-nums">
-                {qiblaBearing.toFixed(1)}° {compassDirectionLabel(qiblaBearing)} from True North ·{' '}
-                {kaabaKm.toLocaleString()} km
+                {formatNumber(qiblaBearing.toFixed(1), lang)}° {compassDirectionLabel(qiblaBearing, lang)}{' '}
+                · {formatLocalizedNumber(kaabaKm, lang)} {tr.kmUnit}
               </p>
             </div>
             <button
@@ -359,7 +434,17 @@ export const ToolsView: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium hover:bg-[var(--qm-surface-alt)] cursor-pointer"
             >
               <Compass className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
-              {compassActive ? 'Sensor On' : 'Live Sensor'}
+              {compassActive
+                ? lang === 'bn'
+                  ? 'সেন্সর চালু'
+                  : lang === 'ar'
+                  ? 'المستشعر يعمل'
+                  : 'Sensor On'
+                : lang === 'bn'
+                ? 'লাইভ সেন্সর'
+                : lang === 'ar'
+                ? 'مستشعر حي'
+                : 'Live Sensor'}
             </button>
           </div>
 
@@ -484,7 +569,15 @@ export const ToolsView: React.FC = () => {
 
           <p className="text-[11px] text-[var(--qm-ink-muted)] leading-relaxed max-w-sm">
             {deviceHeading !== null
-              ? `Live heading: ${Math.round(deviceHeading)}°. Align the gold Kaaba marker straight ahead.`
+              ? lang === 'bn'
+                ? `লাইভ দিক: ${toBnDigits(Math.round(deviceHeading))}°। সোনালি কাবা চিহ্নটি সোজা সামনে রাখুন।`
+                : lang === 'ar'
+                ? `الاتجاه المباشر: ${toArDigits(Math.round(deviceHeading))}°. وجّه علامة الكعبة الذهبية للأمام.`
+                : `Live heading: ${Math.round(deviceHeading)}°. Align the gold Kaaba marker straight ahead.`
+              : lang === 'bn'
+              ? 'ম্যাগনেটোমিটারবিহীন ব্রাউজারে কাঁটাটি উত্তর দিক থেকে মসজিদুল হারামের (২১.৪২২৫° উত্তর, ৩৯.৮২৬২° পূর্ব) সঠিক কোণ নির্দেশ করে।'
+              : lang === 'ar'
+              ? 'في المتصفحات بدون مستشعر مغناطيسي، يشير المؤشر للزاوية الدقيقة نحو المسجد الحرام.'
               : 'On desktop browsers without a magnetometer, the needle shows the exact bearing clockwise from True North toward Al-Masjid al-Haram (21.4225° N, 39.8262° E).'}
           </p>
         </section>
@@ -492,22 +585,74 @@ export const ToolsView: React.FC = () => {
 
       {/* Hijri Calendar Grid */}
       <section className="rounded-2xl qm-card p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)] inline-flex items-center gap-2">
               <CalendarDays className="w-5 h-5 text-[var(--qm-primary)]" />
               {calendarDays.monthTitle}
             </h2>
             <p className="text-xs text-[var(--qm-ink-muted)] mt-0.5">
-              Corresponding Hijri date today: <strong className="text-[var(--qm-ink)]">{hijri.formatted}</strong> (Umm al-Qura)
+              {lang === 'bn' ? 'আজকের হিজরি তারিখ:' : lang === 'ar' ? 'التاريخ الهجري اليوم:' : 'Corresponding Hijri date today:'}{' '}
+              <strong className="text-[var(--qm-ink)]">{hijri.formatted}</strong>{' '}
+              (
+              {settings.hijriAdjustmentDays === -1
+                ? lang === 'bn'
+                  ? 'ইসলামিক ফাউন্ডেশন বাংলাদেশ · চাঁদ দেখা সমন্বয় -১ দিন'
+                  : lang === 'ar'
+                  ? 'مؤسسة بنغلاديش الإسلامية · تعديل -١ يوم'
+                  : 'Islamic Foundation Bangladesh · -1 day'
+                : settings.hijriAdjustmentDays === 0
+                ? lang === 'bn'
+                  ? 'উম্মুল কুরা / সৌদি আরব'
+                  : lang === 'ar'
+                  ? 'أم القرى / السعودية'
+                  : 'Umm al-Qura / Saudi'
+                : lang === 'bn'
+                ? `সমন্বয় ${settings.hijriAdjustmentDays > 0 ? '+' : ''}${toBnDigits(settings.hijriAdjustmentDays)} দিন`
+                : lang === 'ar'
+                ? `تعديل ${settings.hijriAdjustmentDays > 0 ? '+' : ''}${toArDigits(settings.hijriAdjustmentDays)} يوم`
+                : `Adjusted ${settings.hijriAdjustmentDays > 0 ? '+' : ''}${settings.hijriAdjustmentDays}d`}
+              )
             </p>
           </div>
+          <label className="flex items-center gap-2 text-xs text-[var(--qm-ink-muted)]">
+            <span>{lang === 'bn' ? 'ক্যালেন্ডার সমন্বয়:' : lang === 'ar' ? 'تعديل الهجري:' : 'Hijri Adjustment:'}</span>
+            <select
+              value={settings.hijriAdjustmentDays}
+              onChange={(e) => updateSettings({ hijriAdjustmentDays: Number(e.target.value) })}
+              className="rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 text-xs text-[var(--qm-ink)]"
+            >
+              <option value={-2}>
+                {lang === 'bn' ? '-২ দিন' : lang === 'ar' ? '-٢ يوم' : '-2 days'}
+              </option>
+              <option value={-1}>
+                {lang === 'bn'
+                  ? '-১ দিন (বাংলাদেশ / ই.ফা.)'
+                  : lang === 'ar'
+                  ? '-١ يوم (بنغلاديش)'
+                  : '-1 day (Bangladesh / IFB)'}
+              </option>
+              <option value={0}>
+                {lang === 'bn'
+                  ? '০ দিন (সৌদি / উম্মুল কুরা)'
+                  : lang === 'ar'
+                  ? '٠ يوم (أم القرى)'
+                  : '0 days (Umm al-Qura)'}
+              </option>
+              <option value={1}>
+                {lang === 'bn' ? '+১ দিন' : lang === 'ar' ? '+١ يوم' : '+1 day'}
+              </option>
+              <option value={2}>
+                {lang === 'bn' ? '+২ দিন' : lang === 'ar' ? '+٢ يوم' : '+2 days'}
+              </option>
+            </select>
+          </label>
         </div>
 
         <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium text-[var(--qm-ink-muted)]">
-          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-            <div key={d} className="py-1">
-              {d}
+          {[0, 1, 2, 3, 4, 5, 6].map((dIdx) => (
+            <div key={dIdx} className="py-1">
+              {localizeWeekdayShort(dIdx, lang)}
             </div>
           ))}
         </div>
@@ -522,7 +667,7 @@ export const ToolsView: React.FC = () => {
                     : 'border-[var(--qm-border)] bg-[var(--qm-bg)]/60 text-[var(--qm-ink)]'
                 }`}
               >
-                <p className="text-xs font-semibold leading-none">{cell.gDay}</p>
+                <p className="text-xs font-semibold leading-none">{formatNumber(cell.gDay, lang)}</p>
                 <p
                   className={`text-[10px] mt-1 leading-none ${
                     cell.isToday ? 'opacity-90' : 'text-[var(--qm-gold)]'

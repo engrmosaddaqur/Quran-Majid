@@ -11,10 +11,12 @@ import {
 import { useApp } from '../context/AppContext';
 import {
   TAFSIR_EDITIONS,
+  formatNumber,
   getArabicFontClass,
   getDisplayArabicText,
   getDisplayAyahInfo,
 } from '../lib/catalog';
+import { t } from '../lib/i18n';
 import { getBengaliPronunciation, latinTranslitToBengali } from '../lib/bnTranslit';
 import {
   fetchSurahAyahs,
@@ -39,6 +41,8 @@ export const LearnView: React.FC = () => {
     openSurah,
   } = useApp();
 
+  const lang = settings.uiLanguage;
+  const tr = t(lang);
   const [subTab, setSubTab] = useState<'wbw' | 'tafsir' | 'vocab'>(learnTarget.mode || 'wbw');
   const [surahId, setSurahId] = useState<number>(learnTarget.surahId || 1);
   const [ayahNum, setAyahNum] = useState<number>(learnTarget.ayahNumber || 1);
@@ -108,21 +112,31 @@ export const LearnView: React.FC = () => {
       {/* Header & Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--qm-primary)]">Study & Understanding</p>
+          <p className="text-xs font-medium text-[var(--qm-primary)]">
+            {lang === 'bn' ? 'অধ্যয়ন ও অনুধাবন' : lang === 'ar' ? 'الدراسة والتدبر' : 'Study & Understanding'}
+          </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5">
-            Word-by-Word & Tafsir
+            {lang === 'bn'
+              ? 'শব্দে শব্দে অর্থ ও তাফসীর'
+              : lang === 'ar'
+              ? 'معاني الكلمات والتفسير'
+              : 'Word-by-Word & Tafsir'}
           </h1>
           <p className="text-xs text-[var(--qm-ink-muted)] mt-1">
-            Verified Quran.com word meanings & classical scholarly Tafsir — clearly separated from Quran text.
+            {lang === 'bn'
+              ? 'যাচাইকৃত শব্দার্থ ও নির্ভরযোগ্য তাফসীর — মূল কুরআনের পাঠ থেকে আলাদাভাবে প্রদর্শিত।'
+              : lang === 'ar'
+              ? 'معاني كلمات موثقة وتفسير معتمد مفصول بوضوح عن نص القرآن.'
+              : 'Verified Quran.com word meanings & classical scholarly Tafsir — clearly separated from Quran text.'}
           </p>
         </div>
 
         <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg w-fit">
           {(
             [
-              ['wbw', 'Word-by-Word'],
-              ['tafsir', 'Tafsir Study'],
-              ['vocab', `Saved Words (${favoriteWords.length})`],
+              ['wbw', tr.wordByWord],
+              ['tafsir', lang === 'bn' ? 'তাফসীর অধ্যয়ন' : lang === 'ar' ? 'التفسير' : 'Tafsir Study'],
+              ['vocab', `${lang === 'bn' ? 'সংরক্ষিত শব্দ' : lang === 'ar' ? 'كلمات محفوظة' : 'Saved Words'} (${formatNumber(favoriteWords.length, lang)})`],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -145,7 +159,7 @@ export const LearnView: React.FC = () => {
         <div className="rounded-xl qm-card p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
           <div className="flex-1">
             <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
-              Select Surah
+              {lang === 'bn' ? 'সূরা নির্বাচন করুন' : lang === 'ar' ? 'اختر السورة' : 'Select Surah'}
             </label>
             <select
               value={surahId}
@@ -157,7 +171,7 @@ export const LearnView: React.FC = () => {
             >
               {surahs.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.id}. {s.nameSimple} ({s.nameBengali})
+                  {formatNumber(s.id, lang)}. {lang === 'bn' ? `${s.nameBengali} (${s.nameSimple})` : `${s.nameSimple} (${s.nameBengali})`}
                 </option>
               ))}
             </select>
@@ -165,7 +179,7 @@ export const LearnView: React.FC = () => {
 
           <div className="w-full sm:w-32">
             <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
-              Ayah
+              {lang === 'bn' ? 'আয়াত' : lang === 'ar' ? 'الآية' : 'Ayah'}
             </label>
             <select
               value={ayahNum}
@@ -176,7 +190,9 @@ export const LearnView: React.FC = () => {
                 const info = getDisplayAyahInfo(surahId, n);
                 return (
                   <option key={n} value={n}>
-                    {info.isOpeningBismillah ? 'Bismillah' : `Ayah ${info.label}`}
+                    {info.isOpeningBismillah
+                      ? tr.bismillahLabel
+                      : `${lang === 'bn' ? 'আয়াত' : lang === 'ar' ? 'الآية' : 'Ayah'} ${formatNumber(info.label, lang)}`}
                   </option>
                 );
               })}
@@ -186,7 +202,7 @@ export const LearnView: React.FC = () => {
           {subTab === 'tafsir' && (
             <div className="flex-1">
               <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
-                Tafsir Edition & Author
+                {lang === 'bn' ? 'তাফসীর সংস্করণ ও লেখক' : lang === 'ar' ? 'طبعة التفسير والمؤلف' : 'Tafsir Edition & Author'}
               </label>
               <select
                 value={settings.tafsirSlug}
@@ -217,7 +233,15 @@ export const LearnView: React.FC = () => {
       {loading && subTab !== 'vocab' && (
         <div className="py-16 flex flex-col items-center gap-2 text-sm text-[var(--qm-ink-muted)]">
           <Loader2 className="w-6 h-6 animate-spin text-[var(--qm-primary)]" />
-          Loading verified {subTab === 'wbw' ? 'word-by-word meanings' : 'Tafsir commentary'}…
+          {lang === 'bn'
+            ? subTab === 'wbw'
+              ? 'যাচাইকৃত শব্দে শব্দে অর্থ লোড হচ্ছে…'
+              : 'যাচাইকৃত তাফসীর লোড হচ্ছে…'
+            : lang === 'ar'
+            ? subTab === 'wbw'
+              ? 'جارٍ تحميل معاني الكلمات…'
+              : 'جارٍ تحميل التفسير…'
+            : `Loading verified ${subTab === 'wbw' ? 'word-by-word meanings' : 'Tafsir commentary'}…`}
         </div>
       )}
 
@@ -239,20 +263,21 @@ export const LearnView: React.FC = () => {
             <div className="relative z-10 space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-semibold text-[var(--qm-gold)] tabular-nums">
-                  {activeSurah?.nameSimple} · {getDisplayAyahInfo(currentAyah.surahId, currentAyah.ayahNumber).verseKeyLabel}
+                  {lang === 'bn' ? activeSurah?.nameBengali : lang === 'ar' ? activeSurah?.nameArabic : activeSurah?.nameSimple} · {formatNumber(getDisplayAyahInfo(currentAyah.surahId, currentAyah.ayahNumber).verseKeyLabel, lang)}
                 </p>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => playAyah(currentAyah.surahId, currentAyah.ayahNumber)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--qm-primary-soft)] text-[var(--qm-primary)] text-xs font-medium cursor-pointer"
                   >
-                    <Volume2 className="w-3.5 h-3.5" /> Play Ayah
+                    <Volume2 className="w-3.5 h-3.5" />{' '}
+                    {lang === 'bn' ? 'আয়াত শুনুন' : lang === 'ar' ? 'استماع للآية' : 'Play Ayah'}
                   </button>
                   <button
                     onClick={() => openSurah(currentAyah.surahId, currentAyah.ayahNumber)}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-surface)] text-xs text-[var(--qm-ink)] hover:border-[var(--qm-gold-line)] cursor-pointer"
                   >
-                    Reader <ArrowRight className="w-3 h-3" />
+                    {lang === 'bn' ? 'রিডার' : lang === 'ar' ? 'المصحف' : 'Reader'} <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
               </div>
@@ -282,9 +307,19 @@ export const LearnView: React.FC = () => {
           <div>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-semibold text-[var(--qm-ink)]">
-                Word-by-Word Breakdown ({currentWords.length} words)
+                {lang === 'bn'
+                  ? `শব্দে শব্দে বিশ্লেষণ (${formatNumber(currentWords.length, lang)}টি শব্দ)`
+                  : lang === 'ar'
+                  ? `تحليل الكلمات (${formatNumber(currentWords.length, lang)} كلمة)`
+                  : `Word-by-Word Breakdown (${currentWords.length} words)`}
               </h2>
-              <p className="text-xs text-[var(--qm-ink-muted)]">Tap speaker to hear word · Heart to save</p>
+              <p className="text-xs text-[var(--qm-ink-muted)]">
+                {lang === 'bn'
+                  ? 'শব্দ শুনতে স্পিকারে চাপুন · সংরক্ষণ করতে হার্ট আইকন'
+                  : lang === 'ar'
+                  ? 'اضغط للسماع · أو القلب للحفظ'
+                  : 'Tap speaker to hear word · Heart to save'}
+              </p>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3" dir="rtl">
               {currentWords.map((w) => {
@@ -371,13 +406,19 @@ export const LearnView: React.FC = () => {
             <div className="relative z-10 space-y-4">
               <div className="flex items-center justify-between gap-2 text-xs text-[var(--qm-ink-muted)]">
                 <span className="font-semibold text-[var(--qm-gold)] tabular-nums">
-                  Quran Text · {activeSurah?.nameSimple} ({getDisplayAyahInfo(currentAyah.surahId, currentAyah.ayahNumber).verseKeyLabel})
+                  {lang === 'bn'
+                    ? `কুরআন পাঠ · ${activeSurah?.nameBengali || ''}`
+                    : lang === 'ar'
+                    ? `النص القرآني · ${activeSurah?.nameArabic || ''}`
+                    : `Quran Text · ${activeSurah?.nameSimple || ''}`}{' '}
+                  ({formatNumber(getDisplayAyahInfo(currentAyah.surahId, currentAyah.ayahNumber).verseKeyLabel, lang)})
                 </span>
                 <button
                   onClick={() => openSurah(currentAyah.surahId, currentAyah.ayahNumber)}
                   className="inline-flex items-center gap-1 text-[var(--qm-primary)] hover:underline cursor-pointer"
                 >
-                  <BookOpen className="w-3.5 h-3.5" /> Open in Reader
+                  <BookOpen className="w-3.5 h-3.5" />{' '}
+                  {lang === 'bn' ? 'রিডারে খুলুন' : lang === 'ar' ? 'فتح في المصحف' : 'Open in Reader'}
                 </button>
               </div>
               <p className={`arabic-text ${arabicFontClass} text-3xl sm:text-4xl text-right leading-[2.35] text-[var(--qm-ink)]`} lang="ar">
@@ -400,13 +441,17 @@ export const LearnView: React.FC = () => {
               <IslamicDivider />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                 <div>
-                  <p className="text-[11px] text-[var(--qm-gold)] font-medium mb-1">Bengali Translation</p>
+                  <p className="text-[11px] text-[var(--qm-gold)] font-medium mb-1">
+                    {lang === 'bn' ? 'বাংলা অনুবাদ' : lang === 'ar' ? 'الترجمة البنغالية' : 'Bengali Translation'}
+                  </p>
                   <p className="font-bengali text-[var(--qm-ink)] leading-relaxed">
                     {currentAyah.translationBn}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-[var(--qm-gold)] font-medium mb-1">English Translation</p>
+                  <p className="text-[11px] text-[var(--qm-gold)] font-medium mb-1">
+                    {lang === 'bn' ? 'ইংরেজি অনুবাদ' : lang === 'ar' ? 'الترجمة الإنجليزية' : 'English Translation'}
+                  </p>
                   <p className="text-[var(--qm-ink-muted)] leading-relaxed">
                     {currentAyah.translationEn}
                   </p>
@@ -421,13 +466,15 @@ export const LearnView: React.FC = () => {
               <div>
                 <p className="text-xs font-medium text-[var(--qm-gold)] inline-flex items-center gap-1.5">
                   <ScrollText className="w-3.5 h-3.5" />
-                  {activeTafsir.category === 'revelation' ? 'Revelation Context (Asbab al-Nuzul)' : 'Scholarly Tafsir Commentary'}
+                  {activeTafsir.category === 'revelation'
+                    ? lang === 'bn' ? 'শানে নুযুল (নাযিলের প্রেক্ষাপট)' : lang === 'ar' ? 'أسباب النزول' : 'Revelation Context (Asbab al-Nuzul)'
+                    : lang === 'bn' ? 'প্রামাণিক তাফসীর ব্যাখ্যা' : lang === 'ar' ? 'تفسير علمي موثق' : 'Scholarly Tafsir Commentary'}
                 </p>
                 <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)] mt-0.5">
                   {activeTafsir.language === 'bn' ? activeTafsir.nameLocal : activeTafsir.name}
                 </h2>
                 <p className="text-xs text-[var(--qm-ink-muted)]">
-                  Author / Publisher: {activeTafsir.author} · Source: spa5k/tafsir_api
+                  {lang === 'bn' ? 'লেখক / প্রকাশক' : lang === 'ar' ? 'المؤلف / الناشر' : 'Author / Publisher'}: {activeTafsir.author} · {lang === 'bn' ? 'সূত্র' : 'Source'}: spa5k/tafsir_api
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -436,14 +483,14 @@ export const LearnView: React.FC = () => {
                   onClick={() => setAyahNum((n) => Math.max(1, n - 1))}
                   className="px-3 py-1.5 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-surface)] text-xs disabled:opacity-40 cursor-pointer"
                 >
-                  Prev Ayah
+                  {lang === 'bn' ? 'পূর্ববর্তী আয়াত' : lang === 'ar' ? 'الآية السابقة' : 'Prev Ayah'}
                 </button>
                 <button
                   disabled={ayahNum >= (activeSurah?.versesCount || 1)}
                   onClick={() => setAyahNum((n) => n + 1)}
                   className="px-3 py-1.5 rounded-lg bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-xs disabled:opacity-40 cursor-pointer"
                 >
-                  Next Ayah
+                  {lang === 'bn' ? 'পরবর্তী আয়াত' : lang === 'ar' ? 'الآية التالية' : 'Next Ayah'}
                 </button>
               </div>
             </div>
@@ -458,9 +505,11 @@ export const LearnView: React.FC = () => {
               </div>
             ) : (
               <p className="text-sm text-[var(--qm-ink-muted)] leading-relaxed">
-                This edition does not contain a separate entry for Ayah {ayahNum} (classical Tafsirs
-                sometimes group commentary on consecutive verses). Check an adjacent Ayah or switch
-                to another Tafsir edition above.
+                {lang === 'bn'
+                  ? `এই সংস্করণে আয়াত ${formatNumber(ayahNum, lang)}-এর জন্য আলাদা তাফসীর নেই (অনেক তাফসীরে পাশাপাশি কয়েকটি আয়াত একত্রে আলোচনা করা হয়)। পাশের আয়াত দেখুন অথবা অন্য তাফসীর নির্বাচন করুন।`
+                  : lang === 'ar'
+                  ? `لا يوجد تفسير منفصل للآية ${formatNumber(ayahNum, lang)} في هذه الطبعة. جرب آية مجاورة أو اختر تفسيرًا آخر.`
+                  : `This edition does not contain a separate entry for Ayah ${ayahNum} (classical Tafsirs sometimes group commentary on consecutive verses). Check an adjacent Ayah or switch to another Tafsir edition above.`}
               </p>
             )}
           </article>
@@ -473,17 +522,24 @@ export const LearnView: React.FC = () => {
           {favoriteWords.length === 0 ? (
             <div className="rounded-2xl qm-card p-10 text-center space-y-2">
               <p className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
-                No Saved Vocabulary Words Yet
+                {lang === 'bn'
+                  ? 'এখনও কোনো শব্দ সংরক্ষিত হয়নি'
+                  : lang === 'ar'
+                  ? 'لا توجد كلمات محفوظة بعد'
+                  : 'No Saved Vocabulary Words Yet'}
               </p>
               <p className="text-sm text-[var(--qm-ink-muted)] max-w-md mx-auto">
-                Open any Surah in Word-by-Word mode and tap the heart icon on any Arabic word to build
-                your personal Quranic vocabulary list.
+                {lang === 'bn'
+                  ? 'শব্দে শব্দে অর্থ মোডে গিয়ে যেকোনো আরবি শব্দের হার্ট আইকনে ট্যাপ করে আপনার নিজস্ব শব্দভাণ্ডার তৈরি করুন।'
+                  : lang === 'ar'
+                  ? 'افتح أي سورة في وضع كلمة بكلمة واضغط على أيقونة القلب لحفظ الكلمات.'
+                  : 'Open any Surah in Word-by-Word mode and tap the heart icon on any Arabic word to build your personal Quranic vocabulary list.'}
               </p>
               <button
                 onClick={() => setSubTab('wbw')}
                 className="mt-3 px-4 py-2 rounded-lg bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-sm font-medium cursor-pointer"
               >
-                Explore Word-by-Word
+                {lang === 'bn' ? 'শব্দে শব্দে অর্থ দেখুন' : lang === 'ar' ? 'استكشف كلمة بكلمة' : 'Explore Word-by-Word'}
               </button>
             </div>
           ) : (

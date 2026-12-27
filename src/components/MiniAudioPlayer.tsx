@@ -8,7 +8,8 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { RECITERS, getDisplayAyahInfo } from '../lib/catalog';
+import { RECITERS, formatNumber, getDisplayAyahInfo } from '../lib/catalog';
+import { t } from '../lib/i18n';
 import { WaveformBars } from './Ornaments';
 
 function formatClock(sec: number): string {
@@ -29,7 +30,10 @@ export const MiniAudioPlayer: React.FC = () => {
     seekAudio,
     openSurah,
     setActiveTab,
+    settings,
   } = useApp();
+  const lang = settings.uiLanguage;
+  const tr = t(lang);
 
   const visible = audio.isPlaying || audio.duration > 0 || audio.isLoading || Boolean(audio.error);
   if (!visible) return null;
@@ -64,18 +68,28 @@ export const MiniAudioPlayer: React.FC = () => {
           className="min-w-0 flex-1 text-left cursor-pointer"
         >
           <p className="text-sm font-semibold text-[var(--qm-ink)] truncate">
-            {surah ? surah.nameSimple : `Surah ${audio.surahId}`}
+            {surah
+              ? lang === 'bn'
+                ? surah.nameBengali
+                : surah.nameSimple
+              : `${lang === 'bn' ? 'সূরা' : 'Surah'} ${formatNumber(audio.surahId, lang)}`}
             {audio.isBismillah
-              ? ' · Bismillah'
+              ? ` · ${tr.bismillahLabel}`
               : audio.ayahNumber > 0
               ? (() => {
                   const info = getDisplayAyahInfo(audio.surahId, audio.ayahNumber);
-                  return info.isOpeningBismillah ? ' · Bismillah' : ` · Ayah ${info.label}`;
+                  return info.isOpeningBismillah
+                    ? ` · ${tr.bismillahLabel}`
+                    : ` · ${lang === 'bn' ? 'আয়াত' : lang === 'ar' ? 'الآية' : 'Ayah'} ${formatNumber(info.label, lang)}`;
                 })()
-              : ' · Full Surah'}
+              : ` · ${tr.fullSurahRecitation}`}
           </p>
           <p className="text-xs text-[var(--qm-ink-muted)] truncate">
-            {audio.error ? audio.error : reciter?.name || 'Verified Reciter'}
+            {audio.error
+              ? audio.error
+              : lang === 'bn'
+              ? reciter?.nameBn || 'যাচাইকৃত কারী'
+              : reciter?.name || 'Verified Reciter'}
           </p>
         </button>
 

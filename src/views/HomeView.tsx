@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bookmark,
@@ -31,8 +31,12 @@ import {
   calculatePrayerTimes,
   calculateQiblaBearing,
   compassDirectionLabel,
+  formatLocalizedNumber,
   formatMinutesDelta,
   getHijriDateFormatted,
+  localizeCityName,
+  localizePrayerName,
+  localizeTime,
 } from '../lib/islamicTools';
 import { fetchSurahAyahs } from '../lib/quranApi';
 import type { AyahData } from '../types/quran';
@@ -65,8 +69,8 @@ export const HomeView: React.FC = () => {
   const tr = t(settings.uiLanguage);
   const now = useMemo(() => new Date(), []);
   const hijri = useMemo(
-    () => getHijriDateFormatted(now, settings.uiLanguage),
-    [now, settings.uiLanguage]
+    () => getHijriDateFormatted(now, settings.uiLanguage, settings.hijriAdjustmentDays),
+    [now, settings.uiLanguage, settings.hijriAdjustmentDays]
   );
 
   const prayer = useMemo(
@@ -108,6 +112,47 @@ export const HomeView: React.FC = () => {
   const [dailyAyah, setDailyAyah] = useState<AyahData | null>(null);
   const [dailyLoading, setDailyLoading] = useState(true);
 
+  const hijriRef = useRef<HTMLHeadingElement | null>(null);
+  const salamRef = useRef<HTMLParagraphElement | null>(null);
+  const [salamFontSize, setSalamFontSize] = useState<number>(28);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const hEl = hijriRef.current;
+      const sEl = salamRef.current;
+      if (!hEl || !sEl) return;
+      const targetWidth = hEl.getBoundingClientRect().width;
+      if (targetWidth <= 0) return;
+
+      const wordEls = Array.from(sEl.children) as HTMLElement[];
+      if (wordEls.length === 0) return;
+      const wordsWidth = wordEls.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
+      if (wordsWidth <= 0) return;
+
+      const currentPx = parseFloat(window.getComputedStyle(sEl).fontSize) || 28;
+      // Reserve balanced natural spacing (~12% total across 3 gaps) so cursive Arabic stays natural
+      const naturalWidth = wordsWidth * 1.12;
+      const nextPx = Math.max(16, Math.min(46, Math.round((currentPx * (targetWidth / naturalWidth)) * 10) / 10));
+      setSalamFontSize((prev) => (Math.abs(prev - nextPx) > 0.5 ? nextPx : prev));
+    };
+
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro && hijriRef.current) ro.observe(hijriRef.current);
+
+    let cancelled = false;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) measure();
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      ro?.disconnect();
+    };
+  }, [hijri.formatted, settings.uiLanguage]);
+
   useEffect(() => {
     let active = true;
     setDailyLoading(true);
@@ -138,36 +183,40 @@ export const HomeView: React.FC = () => {
   return (
     <div className="space-y-8">
       {/* Greeting & Dates Header */}
-      <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <span
-              className="arabic-text font-quran-amiri text-xl sm:text-2xl text-[var(--qm-gold)] leading-snug"
+      <section className="flex flex-col items-center text-center gap-4">
+        <div className="min-w-0 flex flex-col items-center">
+          <div className="inline-flex flex-col max-w-full">
+            <p
+              ref={salamRef}
+              className="arabic-text font-quran-amiri text-[var(--qm-gold)] leading-[1.35] w-0 min-w-full flex items-baseline justify-between whitespace-nowrap"
+              style={{ fontSize: `${salamFontSize}px` }}
+              dir="rtl"
               lang="ar"
             >
-              اَلسَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ
-            </span>
-            <p className="text-xs font-medium tracking-wide text-[var(--qm-primary)]">
-              {tr.greeting}
+              <span>اَلسَّلَامُ</span>
+              <span>عَلَيْكُمْ</span>
+              <span>وَرَحْمَةُ</span>
+              <span>اللّٰهِ</span>
             </p>
+            <h1
+              ref={hijriRef}
+              className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5 leading-tight sm:whitespace-nowrap"
+            >
+              {hijri.formatted}
+            </h1>
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-1 leading-tight">
-            {hijri.formatted}
-          </h1>
           <p className="text-xs text-[var(--qm-ink-muted)] mt-1">
             {hijri.gregorian}
-            <span aria-hidden="true" className="mx-1.5">·</span>
-            <span>Umm al-Qura calendar (may vary by local moon sighting)</span>
           </p>
         </div>
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center justify-center gap-2.5 shrink-0">
           <PWAInstallButton compact />
           <button
             onClick={() => setSearchOpen(true)}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)] transition-colors whitespace-nowrap cursor-pointer"
           >
             <Search className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
-            Quick Jump
+            {tr.quickJump}
           </button>
         </div>
       </section>
@@ -216,14 +265,18 @@ export const HomeView: React.FC = () => {
                     progress.lastSurahId || 1,
                     progress.lastAyahNumber || 1
                   );
-                  if (lastInfo.isOpeningBismillah) return 'Bismillah';
-                  return `Ayah ${formatNumber(lastInfo.label, settings.uiLanguage)}${
-                    lastSurah ? ` of ${formatNumber(lastSurah.versesCount, settings.uiLanguage)}` : ''
-                  }`;
+                  if (lastInfo.isOpeningBismillah) return tr.bismillahLabel;
+                  const aNum = formatNumber(lastInfo.label, settings.uiLanguage);
+                  const total = lastSurah ? formatNumber(lastSurah.versesCount, settings.uiLanguage) : '';
+                  return settings.uiLanguage === 'bn'
+                    ? `আয়াত ${aNum}${total ? ` / ${total}` : ''}`
+                    : settings.uiLanguage === 'ar'
+                    ? `الآية ${aNum}${total ? ` من ${total}` : ''}`
+                    : `Ayah ${aNum}${total ? ` of ${total}` : ''}`;
                 })()}
                 <span aria-hidden="true" className="mx-1.5">·</span>
                 {lastSurah?.revelationPlace === 'madinah' ? tr.madani : tr.makki}
-                {lastSurah ? ` · Page ${lastSurah.pages[0]}` : ''}
+                {lastSurah ? ` · ${tr.pageLabel} ${formatNumber(lastSurah.pages[0], settings.uiLanguage)}` : ''}
               </p>
             </div>
             {lastSurah && (
@@ -239,9 +292,10 @@ export const HomeView: React.FC = () => {
           <div className="relative z-10 mt-9 space-y-4">
             <div>
               <div className="flex items-center justify-between text-xs opacity-85 mb-1.5 tabular-nums">
-                <span>Quran Journey</span>
+                <span>{tr.quranJourney}</span>
                 <span>
-                  {progress.readVerseKeys.length} / {TOTAL_QURAN_AYAHS} ayahs explored
+                  {formatNumber(progress.readVerseKeys.length, settings.uiLanguage)} /{' '}
+                  {formatNumber(TOTAL_QURAN_AYAHS, settings.uiLanguage)} {tr.ayahsExplored}
                 </span>
               </div>
               <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
@@ -282,22 +336,26 @@ export const HomeView: React.FC = () => {
                 onClick={() => setActiveTab('tools')}
                 className="text-xs font-medium text-[var(--qm-primary)] hover:underline cursor-pointer"
               >
-                Qibla & Schedule
+                {tr.qiblaAndSchedule}
               </button>
             </div>
             <p className="text-sm font-medium text-[var(--qm-ink)] mt-1 truncate">
-              {settings.prayerLocation.name}
+              {localizeCityName(settings.prayerLocation.name, settings.uiLanguage)}
             </p>
 
             <div className="mt-4 py-3 border-y border-[var(--qm-border)] flex items-baseline justify-between">
               <div>
-                <p className="text-xs text-[var(--qm-ink-muted)]">Next · {prayer.nextPrayer.name}</p>
+                <p className="text-xs text-[var(--qm-ink-muted)]">
+                  {tr.nextLabel} · {localizePrayerName(prayer.nextPrayer.name, settings.uiLanguage)}
+                </p>
                 <p className="font-display text-3xl font-semibold text-[var(--qm-primary)] tabular-nums leading-tight">
-                  {prayer.nextPrayer.time}
+                  {localizeTime(prayer.nextPrayer.time, settings.uiLanguage)}
                 </p>
               </div>
               <p className="text-xs font-medium text-[var(--qm-gold)] tabular-nums">
-                in {formatMinutesDelta(prayer.nextPrayer.inMinutes)}
+                {tr.inPrefix ? `${tr.inPrefix} ` : ''}
+                {formatMinutesDelta(prayer.nextPrayer.inMinutes, settings.uiLanguage)}
+                {tr.afterSuffix ? ` ${tr.afterSuffix}` : ''}
               </p>
             </div>
 
@@ -311,7 +369,9 @@ export const HomeView: React.FC = () => {
                 ['Sunrise', prayer.sunrise],
               ].map(([label, time]) => (
                 <div key={label} className="py-1">
-                  <p className="text-[var(--qm-ink-muted)] text-[11px]">{label}</p>
+                  <p className="text-[var(--qm-ink-muted)] text-[11px]">
+                    {localizePrayerName(label, settings.uiLanguage)}
+                  </p>
                   <p
                     className={`font-medium ${
                       prayer.nextPrayer.name === label
@@ -319,10 +379,29 @@ export const HomeView: React.FC = () => {
                         : 'text-[var(--qm-ink)]'
                     }`}
                   >
-                    {time}
+                    {localizeTime(time, settings.uiLanguage)}
                   </p>
                 </div>
               ))}
+            </div>
+
+            <div className="mt-2.5 pt-2.5 border-t border-[var(--qm-border)]/70 grid grid-cols-2 gap-2 text-xs tabular-nums">
+              <div className="rounded-lg bg-[var(--qm-surface-alt)]/70 px-2.5 py-1.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-[var(--qm-ink-muted)]">
+                  {localizePrayerName('Sehri', settings.uiLanguage)}
+                </span>
+                <span className="font-semibold text-[var(--qm-ink)]">
+                  {localizeTime(prayer.sehriEnd, settings.uiLanguage)}
+                </span>
+              </div>
+              <div className="rounded-lg bg-[var(--qm-surface-alt)]/70 px-2.5 py-1.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-[var(--qm-ink-muted)]">
+                  {localizePrayerName('Iftar', settings.uiLanguage)}
+                </span>
+                <span className="font-semibold text-[var(--qm-gold)]">
+                  {localizeTime(prayer.iftar, settings.uiLanguage)}
+                </span>
+              </div>
             </div>
 
             {(() => {
@@ -343,9 +422,9 @@ export const HomeView: React.FC = () => {
               return (
                 <div className="mt-3 pt-2">
                   <div className="flex items-center justify-between text-[10px] text-[var(--qm-ink-muted)] mb-1 tabular-nums">
-                    <span>Fajr</span>
-                    <span>Day Progress</span>
-                    <span>Isha</span>
+                    <span>{localizePrayerName('Fajr', settings.uiLanguage)}</span>
+                    <span>{tr.dayProgress}</span>
+                    <span>{localizePrayerName('Isha', settings.uiLanguage)}</span>
                   </div>
                   <div className="h-1 rounded-full bg-[var(--qm-surface-alt)] overflow-hidden relative">
                     <div
@@ -367,9 +446,16 @@ export const HomeView: React.FC = () => {
           >
             <span className="inline-flex items-center gap-1.5">
               <Compass className="w-4 h-4 text-[var(--qm-gold)]" />
-              Qibla {qiblaBearing.toFixed(1)}° {compassDirectionLabel(qiblaBearing)}
+              {tr.qiblaShort} {formatNumber(qiblaBearing.toFixed(1), settings.uiLanguage)}°{' '}
+              {compassDirectionLabel(qiblaBearing, settings.uiLanguage)}
             </span>
-            <span className="tabular-nums">{kaabaKm.toLocaleString()} km to Kaaba</span>
+            <span className="tabular-nums">
+              {settings.uiLanguage === 'bn'
+                ? `${tr.toKaaba} ${formatLocalizedNumber(kaabaKm, 'bn')} ${tr.kmUnit}`
+                : settings.uiLanguage === 'ar'
+                ? `${formatLocalizedNumber(kaabaKm, 'ar')} ${tr.kmUnit} ${tr.toKaaba}`
+                : `${kaabaKm.toLocaleString()} ${tr.kmUnit} ${tr.toKaaba}`}
+            </span>
           </button>
         </div>
       </section>
@@ -380,68 +466,73 @@ export const HomeView: React.FC = () => {
           <div className="min-w-0">
             <p className="text-xs text-[var(--qm-ink-muted)]">{tr.dailyGoal}</p>
             <p className="text-2xl font-semibold text-[var(--qm-ink)] mt-1 tabular-nums">
-              {progress.todayAyahsRead}{' '}
+              {formatNumber(progress.todayAyahsRead, settings.uiLanguage)}{' '}
               <span className="text-sm font-normal text-[var(--qm-ink-muted)]">
-                / {progress.dailyGoalAyahs}
+                / {formatNumber(progress.dailyGoalAyahs, settings.uiLanguage)}
               </span>
             </p>
-            <p className="text-[11px] text-[var(--qm-ink-muted)] mt-1">ayahs today</p>
+            <p className="text-[11px] text-[var(--qm-ink-muted)] mt-1">{tr.ayahsToday}</p>
           </div>
-          <CircularProgressRing percent={goalPct} size={52} strokeWidth={4.5} label={`${goalPct}%`} />
+          <CircularProgressRing
+            percent={goalPct}
+            size={52}
+            strokeWidth={4.5}
+            label={`${formatNumber(goalPct, settings.uiLanguage)}%`}
+          />
         </div>
 
         <div className="rounded-xl qm-card p-5 flex flex-col justify-between">
           <div>
             <p className="text-xs text-[var(--qm-ink-muted)]">{tr.streak}</p>
             <p className="text-2xl font-semibold text-[var(--qm-ink)] mt-1 tabular-nums">
-              {progress.streakDays}{' '}
+              {formatNumber(progress.streakDays, settings.uiLanguage)}{' '}
               <span className="text-sm font-normal text-[var(--qm-ink-muted)]">
-                {progress.streakDays === 1 ? 'day' : 'days'}
+                {progress.streakDays === 1 ? tr.dayUnit : tr.daysUnit}
               </span>
             </p>
           </div>
           <p className="text-xs text-[var(--qm-gold)] mt-2 tabular-nums">
-            Best streak: {progress.longestStreak} days
+            {tr.bestStreak}: {formatNumber(progress.longestStreak, settings.uiLanguage)} {tr.daysUnit}
           </p>
         </div>
 
         <div className="rounded-xl qm-card p-5 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-[var(--qm-ink-muted)]">Juz Completed</p>
+            <p className="text-xs text-[var(--qm-ink-muted)]">{tr.juzCompleted}</p>
             <p className="text-2xl font-semibold text-[var(--qm-ink)] mt-1 tabular-nums">
-              {progress.completedJuz.length}{' '}
+              {formatNumber(progress.completedJuz.length, settings.uiLanguage)}{' '}
               <span className="text-sm font-normal text-[var(--qm-ink-muted)]">
-                / {juzs.length || 30}
+                / {formatNumber(juzs.length || 30, settings.uiLanguage)}
               </span>
             </p>
             <button
               onClick={() => setActiveTab('bookmarks')}
               className="text-[11px] text-[var(--qm-primary)] hover:underline mt-1 cursor-pointer"
             >
-              ~{khatamDailyPages} pages/day plan
+              ~{formatNumber(khatamDailyPages, settings.uiLanguage)} {tr.pagesPerDayPlan}
             </button>
           </div>
           <CircularProgressRing
             percent={Math.round((progress.completedJuz.length / Math.max(1, juzs.length || 30)) * 100)}
             size={52}
             strokeWidth={4.5}
-            label={`${progress.completedJuz.length}`}
+            label={formatNumber(progress.completedJuz.length, settings.uiLanguage)}
           />
         </div>
 
         <div className="rounded-xl qm-card p-5 flex flex-col justify-between">
           <div>
-            <p className="text-xs text-[var(--qm-ink-muted)]">Saved Bookmarks</p>
+            <p className="text-xs text-[var(--qm-ink-muted)]">{tr.savedBookmarks}</p>
             <p className="text-2xl font-semibold text-[var(--qm-ink)] mt-1 tabular-nums">
-              {bookmarks.length}{' '}
-              <span className="text-sm font-normal text-[var(--qm-ink-muted)]">verses</span>
+              {formatNumber(bookmarks.length, settings.uiLanguage)}{' '}
+              <span className="text-sm font-normal text-[var(--qm-ink-muted)]">{tr.versesUnit}</span>
             </p>
           </div>
           <button
             onClick={() => setActiveTab('bookmarks')}
             className="text-xs text-[var(--qm-primary)] hover:underline mt-2 text-left cursor-pointer"
           >
-            Manage folders →
+            {tr.manageFolders}
           </button>
         </div>
       </section>
@@ -449,12 +540,12 @@ export const HomeView: React.FC = () => {
       {/* Quick Access Navigation Tiles */}
       <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[
-          { label: tr.allSurahs, sub: '114 Chapters', icon: BookOpen, onClick: () => setActiveTab('quran') },
-          { label: tr.browseJuz, sub: '30 Parts', icon: ScrollText, onClick: () => setActiveTab('quran') },
-          { label: tr.wordByWord, sub: 'BN & EN gloss', icon: GraduationCap, onClick: () => openLearn('wbw', 1, 1) },
-          { label: tr.tafsir, sub: 'Ibn Kathir & more', icon: ScrollText, onClick: () => openLearn('tafsir', 1, 1) },
-          { label: tr.navAudio, sub: '5 Verified Qaris', icon: Headphones, onClick: () => setActiveTab('audio') },
-          { label: tr.navBookmarks, sub: 'Notes & Planners', icon: Bookmark, onClick: () => setActiveTab('bookmarks') },
+          { label: tr.allSurahs, sub: tr.chapters114, icon: BookOpen, onClick: () => setActiveTab('quran') },
+          { label: tr.browseJuz, sub: tr.parts30, icon: ScrollText, onClick: () => setActiveTab('quran') },
+          { label: tr.wordByWord, sub: tr.bnEnGloss, icon: GraduationCap, onClick: () => openLearn('wbw', 1, 1) },
+          { label: tr.tafsir, sub: tr.tafsirSub, icon: ScrollText, onClick: () => openLearn('tafsir', 1, 1) },
+          { label: tr.navAudio, sub: tr.verifiedQaris, icon: Headphones, onClick: () => setActiveTab('audio') },
+          { label: tr.navBookmarks, sub: tr.notesAndPlanners, icon: Bookmark, onClick: () => setActiveTab('bookmarks') },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -487,11 +578,17 @@ export const HomeView: React.FC = () => {
               {(() => {
                 const dInfo = getDisplayAyahInfo(dailyPick.surah, dailyPick.ayah);
                 if (dailySurahMeta) {
+                  const sTitle =
+                    settings.uiLanguage === 'bn'
+                      ? dailySurahMeta.nameBengali
+                      : settings.uiLanguage === 'ar'
+                      ? dailySurahMeta.nameArabic
+                      : dailySurahMeta.nameSimple;
                   return dInfo.isOpeningBismillah
-                    ? `${dailySurahMeta.nameSimple} · Bismillah`
-                    : `${dailySurahMeta.nameSimple} · Ayah ${dInfo.label}`;
+                    ? `${sTitle} · ${tr.bismillahLabel}`
+                    : `${sTitle} · ${settings.uiLanguage === 'bn' ? 'আয়াত' : settings.uiLanguage === 'ar' ? 'الآية' : 'Ayah'} ${formatNumber(dInfo.label, settings.uiLanguage)}`;
                 }
-                return `Surah ${dInfo.verseKeyLabel}`;
+                return `${settings.uiLanguage === 'bn' ? 'সূরা' : settings.uiLanguage === 'ar' ? 'سورة' : 'Surah'} ${formatNumber(dInfo.verseKeyLabel, settings.uiLanguage)}`;
               })()}
             </h3>
           </div>
@@ -501,7 +598,7 @@ export const HomeView: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-surface)] text-xs font-medium text-[var(--qm-ink)] hover:border-[var(--qm-gold-line)] cursor-pointer"
             >
               <Volume2 className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
-              Listen
+              {tr.listen}
             </button>
             <button
               onClick={() => openSurah(dailyPick.surah, dailyPick.ayah)}
@@ -517,7 +614,7 @@ export const HomeView: React.FC = () => {
           {dailyLoading ? (
             <div className="py-8 flex items-center justify-center gap-2 text-sm text-[var(--qm-ink-muted)]">
               <Loader2 className="w-4 h-4 animate-spin text-[var(--qm-primary)]" />
-              Loading verified verse…
+              {tr.loadingVerse}
             </div>
           ) : dailyAyah ? (
             <div className="space-y-6">
@@ -558,7 +655,7 @@ export const HomeView: React.FC = () => {
             </div>
           ) : (
             <p className="text-sm text-[var(--qm-ink-muted)]">
-              Connect to the internet once to cache today’s verse from Quran.com.
+              {tr.offlineVerseHint}
             </p>
           )}
         </div>
@@ -569,17 +666,17 @@ export const HomeView: React.FC = () => {
         <div className="flex items-end justify-between mb-4">
           <div>
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--qm-ink)]">
-              Essential Surahs
+              {tr.essentialSurahs}
             </h2>
             <p className="text-xs text-[var(--qm-ink-muted)] mt-0.5">
-              Frequently recited chapters with Arabic, Bengali, and English
+              {tr.essentialSurahsSub}
             </p>
           </div>
           <button
             onClick={() => setActiveTab('quran')}
             className="inline-flex items-center gap-1 text-xs font-medium text-[var(--qm-primary)] hover:underline whitespace-nowrap cursor-pointer"
           >
-            View all 114 <ArrowRight className="w-3.5 h-3.5" />
+            {tr.viewAll114} <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
@@ -594,13 +691,14 @@ export const HomeView: React.FC = () => {
                 <SurahNumberEmblem number={s.id} className="w-10 h-10" />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[var(--qm-ink)] truncate group-hover:text-[var(--qm-primary)] transition-colors">
-                    {s.nameSimple}
+                    {settings.uiLanguage === 'bn' ? s.nameBengali : s.nameSimple}
                   </p>
                   <p className="text-xs text-[var(--qm-ink-muted)] truncate font-bengali">
-                    {s.nameBengali}
+                    {settings.uiLanguage === 'bn' ? s.nameSimple : s.nameBengali}
                   </p>
                   <p className="text-[11px] text-[var(--qm-ink-muted)] tabular-nums mt-0.5">
-                    {s.versesCount} ayahs · {s.revelationPlace === 'makkah' ? tr.makki : tr.madani}
+                    {formatNumber(s.versesCount, settings.uiLanguage)} {tr.ayahs} ·{' '}
+                    {s.revelationPlace === 'makkah' ? tr.makki : tr.madani}
                   </p>
                 </div>
               </div>

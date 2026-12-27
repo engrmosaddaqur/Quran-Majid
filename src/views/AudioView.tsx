@@ -14,11 +14,13 @@ import {
 import { useApp } from '../context/AppContext';
 import {
   RECITERS,
+  formatNumber,
   getArabicFontClass,
   getDisplayArabicText,
   getDisplayAyahInfo,
   splitFatihahLastAyahForMushaf,
 } from '../lib/catalog';
+import { t } from '../lib/i18n';
 import { getBengaliPronunciation } from '../lib/bnTranslit';
 import {
   cacheAudioForSurah,
@@ -66,6 +68,8 @@ export const AudioView: React.FC = () => {
     showToast,
   } = useApp();
 
+  const lang = settings.uiLanguage;
+  const tr = t(lang);
   const [selectedReciter, setSelectedReciter] = useState(audio.reciterId || RECITERS[0].id);
   const [filter, setFilter] = useState('');
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
@@ -169,12 +173,18 @@ export const AudioView: React.FC = () => {
   return (
     <div className="space-y-7">
       <div>
-        <p className="text-xs font-medium text-[var(--qm-primary)]">Tilawah & Listening</p>
+        <p className="text-xs font-medium text-[var(--qm-primary)]">
+          {lang === 'bn' ? 'তিলাওয়াত ও শ্রবণ' : lang === 'ar' ? 'التلاوة والاستماع' : 'Tilawah & Listening'}
+        </p>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5">
-          Audio Quran Player
+          {lang === 'bn' ? 'অডিও কুরআন প্লেয়ার' : lang === 'ar' ? 'مشغل القرآن الصوتي' : 'Audio Quran Player'}
         </h1>
         <p className="text-xs text-[var(--qm-ink-muted)] mt-1">
-          Verified Qaris with full-Surah and Ayah-by-Ayah recitation, repeat controls, and lock-screen Media Session support.
+          {lang === 'bn'
+            ? 'যাচাইকৃত কারীগণের পূর্ণ সূরা ও আয়াত-ভিত্তিক তিলাওয়াত, পুনরাবৃত্তি এবং লক-স্ক্রিন নিয়ন্ত্রণসহ।'
+            : lang === 'ar'
+            ? 'تلاوات موثقة كاملة وآية بآية مع التكرار والتحكم من شاشة القفل.'
+            : 'Verified Qaris with full-Surah and Ayah-by-Ayah recitation, repeat controls, and lock-screen Media Session support.'}
         </p>
       </div>
 
@@ -201,23 +211,31 @@ export const AudioView: React.FC = () => {
           <div className="space-y-1.5">
             <div className="flex items-center gap-2.5">
               <p className="text-xs font-medium tracking-wide text-[#e5c97f]">
-                {audio.isPlaying ? 'Now Reciting' : 'Now Selected'}
+                {audio.isPlaying ? tr.nowReciting : tr.nowSelected}
               </p>
               <WaveformBars active={audio.isPlaying} className="text-[#e5c97f]" />
             </div>
             <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#f9f7f2] leading-tight">
-              {currentSurah ? `${currentSurah.id}. ${currentSurah.nameSimple}` : 'Al-Fatihah'}
+              {currentSurah
+                ? `${formatNumber(currentSurah.id, lang)}. ${
+                    lang === 'bn' ? currentSurah.nameBengali : currentSurah.nameSimple
+                  }`
+                : lang === 'bn'
+                ? 'আল-ফাতিহা'
+                : 'Al-Fatihah'}
             </h2>
             <p className="text-sm text-white/80">
-              {currentReciter.name} ·{' '}
+              {lang === 'bn' ? currentReciter.nameBn : currentReciter.name} ·{' '}
               {audio.isBismillah
-                ? 'Bismillah'
+                ? tr.bismillahLabel
                 : audio.ayahNumber > 0
                 ? (() => {
                     const info = getDisplayAyahInfo(audio.surahId, audio.ayahNumber);
-                    return info.isOpeningBismillah ? 'Bismillah' : `Ayah ${info.label}`;
+                    return info.isOpeningBismillah
+                      ? tr.bismillahLabel
+                      : `${lang === 'bn' ? 'আয়াত' : lang === 'ar' ? 'الآية' : 'Ayah'} ${formatNumber(info.label, lang)}`;
                   })()
-                : 'Full Surah Recitation'}
+                : tr.fullSurahRecitation}
             </p>
           </div>
           {currentSurah && (
@@ -307,7 +325,22 @@ export const AudioView: React.FC = () => {
               }`}
             >
               <Repeat className="w-3.5 h-3.5" />
-              Ayah: {audio.repeatAyah}
+              {lang === 'bn' ? 'আয়াত:' : lang === 'ar' ? 'الآية:' : 'Ayah:'}{' '}
+              {audio.repeatAyah === 'off'
+                ? lang === 'bn'
+                  ? 'বন্ধ'
+                  : lang === 'ar'
+                  ? 'إيقاف'
+                  : 'off'
+                : audio.repeatAyah === '3x'
+                ? lang === 'bn'
+                  ? '৩ বার'
+                  : '3x'
+                : lang === 'bn'
+                ? 'লুপ'
+                : lang === 'ar'
+                ? 'تكرار'
+                : 'loop'}
             </button>
 
             <button
@@ -319,7 +352,18 @@ export const AudioView: React.FC = () => {
               }`}
             >
               <Repeat className="w-3.5 h-3.5" />
-              Surah: {audio.repeatSurah ? 'On' : 'Off'}
+              {lang === 'bn' ? 'সূরা:' : lang === 'ar' ? 'السورة:' : 'Surah:'}{' '}
+              {audio.repeatSurah
+                ? lang === 'bn'
+                  ? 'চালু'
+                  : lang === 'ar'
+                  ? 'تشغيل'
+                  : 'On'
+                : lang === 'bn'
+                ? 'বন্ধ'
+                : lang === 'ar'
+                ? 'إيقاف'
+                : 'Off'}
             </button>
 
             <select
@@ -330,7 +374,7 @@ export const AudioView: React.FC = () => {
             >
               {[0.75, 1, 1.25, 1.5].map((sp) => (
                 <option key={sp} value={sp}>
-                  {sp}× speed
+                  {formatNumber(sp, lang)}× {lang === 'bn' ? 'গতি' : lang === 'ar' ? 'سرعة' : 'speed'}
                 </option>
               ))}
             </select>
@@ -413,7 +457,7 @@ export const AudioView: React.FC = () => {
                           )}
                         </p>
                         <p className="text-[11px] text-[var(--qm-ink-muted)] flex items-center gap-1.5">
-                          <span>{audio.isPlaying ? 'Playing live' : 'Paused'}</span>
+                          <span>{audio.isPlaying ? tr.playingLive : tr.pausedLabel}</span>
                           <WaveformBars active={audio.isPlaying} className="text-[var(--qm-primary)] scale-75 origin-left" />
                         </p>
                       </div>
@@ -425,7 +469,7 @@ export const AudioView: React.FC = () => {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-surface)] text-xs text-[var(--qm-ink)] hover:border-[var(--qm-gold-line)] shrink-0 cursor-pointer"
                       >
                         <BookOpen className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
-                        <span className="hidden sm:inline">Open in Reader</span>
+                        <span className="hidden sm:inline">{tr.openReader}</span>
                       </button>
                     )}
                   </div>
@@ -511,7 +555,9 @@ export const AudioView: React.FC = () => {
 
       {/* Reciter Selector */}
       <section className="space-y-3">
-        <h3 className="text-sm font-semibold text-[var(--qm-ink)]">Select Qari / Reciter</h3>
+        <h3 className="text-sm font-semibold text-[var(--qm-ink)]">
+          {lang === 'bn' ? 'কারী নির্বাচন করুন' : lang === 'ar' ? 'اختر القارئ' : 'Select Qari / Reciter'}
+        </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {RECITERS.map((r) => {
             const active = selectedReciter === r.id;
@@ -532,9 +578,15 @@ export const AudioView: React.FC = () => {
                     : 'qm-card'
                 }`}
               >
-                <p className="text-xs font-semibold text-[var(--qm-ink)] leading-snug">{r.name}</p>
-                <p className="font-bengali text-[11px] text-[var(--qm-ink-muted)] mt-1">{r.nameBn}</p>
-                <p className="text-[11px] text-[var(--qm-primary)] mt-1.5">{r.style}</p>
+                <p className="text-xs font-semibold text-[var(--qm-ink)] leading-snug">
+                  {lang === 'bn' ? r.nameBn : r.name}
+                </p>
+                <p className="font-bengali text-[11px] text-[var(--qm-ink-muted)] mt-1">
+                  {lang === 'bn' ? r.name : r.nameBn}
+                </p>
+                <p className="text-[11px] text-[var(--qm-primary)] mt-1.5">
+                  {lang === 'bn' ? 'মুরাত্তাল' : r.style}
+                </p>
               </button>
             );
           })}
@@ -544,7 +596,9 @@ export const AudioView: React.FC = () => {
       {/* Recently Played */}
       {progress.recentRecitations.length > 0 && (
         <section className="space-y-2.5">
-          <h3 className="text-sm font-semibold text-[var(--qm-ink)]">Recently Played</h3>
+          <h3 className="text-sm font-semibold text-[var(--qm-ink)]">
+            {lang === 'bn' ? 'সম্প্রতি শোনা হয়েছে' : lang === 'ar' ? 'تم الاستماع مؤخراً' : 'Recently Played'}
+          </h3>
           <div className="flex flex-wrap gap-2">
             {progress.recentRecitations.slice(0, 6).map((rc) => {
               const s = surahs.find((x) => x.id === rc.surahId);
@@ -559,7 +613,13 @@ export const AudioView: React.FC = () => {
                   className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--qm-border)] bg-[var(--qm-surface)] text-xs hover:bg-[var(--qm-surface-alt)] cursor-pointer"
                 >
                   <Volume2 className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
-                  <span>{s?.nameSimple || `Surah ${rc.surahId}`}</span>
+                  <span>
+                    {s
+                      ? lang === 'bn'
+                        ? s.nameBengali
+                        : s.nameSimple
+                      : `${lang === 'bn' ? 'সূরা' : 'Surah'} ${formatNumber(rc.surahId, lang)}`}
+                  </span>
                 </button>
               );
             })}
@@ -570,12 +630,12 @@ export const AudioView: React.FC = () => {
       {/* Full 114 Surah Audio Playlist */}
       <section className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-[var(--qm-ink)]">All 114 Surahs</h3>
+          <h3 className="text-sm font-semibold text-[var(--qm-ink)]">{tr.allSurahs}</h3>
           <input
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Filter Surah…"
+            placeholder={lang === 'bn' ? 'সূরা খুঁজুন…' : lang === 'ar' ? 'ابحث عن سورة…' : 'Filter Surah…'}
             className="w-full sm:w-64 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-surface)] px-3 py-1.5 text-xs outline-none focus:border-[var(--qm-primary)]"
           />
         </div>
@@ -599,15 +659,16 @@ export const AudioView: React.FC = () => {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-semibold text-[var(--qm-ink)] truncate">
-                        {s.nameSimple}{' '}
+                        {lang === 'bn' ? s.nameBengali : s.nameSimple}{' '}
                         <span className="font-normal font-bengali text-[var(--qm-ink-muted)]">
-                          · {s.nameBengali}
+                          · {lang === 'bn' ? s.nameSimple : s.nameBengali}
                         </span>
                       </p>
                       {playingThis && <WaveformBars active className="text-[var(--qm-primary)] shrink-0" />}
                     </div>
                     <p className="text-[11px] text-[var(--qm-ink-muted)] tabular-nums">
-                      {s.versesCount} ayahs · {s.revelationPlace === 'makkah' ? 'Makki' : 'Madani'}
+                      {formatNumber(s.versesCount, lang)} {tr.ayahs} ·{' '}
+                      {s.revelationPlace === 'makkah' ? tr.makki : tr.madani}
                     </p>
                   </div>
                 </button>
@@ -617,7 +678,7 @@ export const AudioView: React.FC = () => {
                     onClick={() => playAyah(s.id, 1, selectedReciter)}
                     className="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg border border-[var(--qm-border)] text-[11px] text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)] cursor-pointer"
                   >
-                    Ayah mode
+                    {lang === 'bn' ? 'আয়াত মোড' : lang === 'ar' ? 'وضع الآية' : 'Ayah mode'}
                   </button>
                   <button
                     onClick={() => handleDownload(s.id)}

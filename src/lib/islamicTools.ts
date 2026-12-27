@@ -38,10 +38,255 @@ export function calculateDistanceToKaabaKm(lat: number, lng: number): number {
   return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
-export function compassDirectionLabel(bearing: number): string {
-  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+export function compassDirectionLabel(bearing: number, lang: 'en' | 'bn' | 'ar' = 'en'): string {
+  const dirsEn = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const dirsBn = ['উত্তর', 'উত্তর-পূর্ব', 'পূর্ব', 'দক্ষিণ-পূর্ব', 'দক্ষিণ', 'দক্ষিণ-পশ্চিম', 'পশ্চিম', 'উত্তর-পশ্চিম'];
+  const dirsAr = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
   const idx = Math.round(normalizeAngle(bearing) / 45) % 8;
-  return dirs[idx];
+  if (lang === 'bn') return dirsBn[idx];
+  if (lang === 'ar') return dirsAr[idx];
+  return dirsEn[idx];
+}
+
+export function localizePrayerName(name: string, lang: 'en' | 'bn' | 'ar'): string {
+  if (lang === 'en') return name;
+  const bn: Record<string, string> = {
+    Fajr: 'ফজর',
+    Sunrise: 'সূর্যোদয়',
+    Dhuhr: 'যোহর',
+    Asr: 'আসর',
+    Maghrib: 'মাগরিব',
+    Isha: 'ইশা',
+    Sehri: 'সাহরি শেষ',
+    Iftar: 'ইফতার',
+  };
+  const ar: Record<string, string> = {
+    Fajr: 'الفجر',
+    Sunrise: 'الشروق',
+    Dhuhr: 'الظهر',
+    Asr: 'العصر',
+    Maghrib: 'المغرب',
+    Isha: 'العشاء',
+    Sehri: 'نهاية السحور',
+    Iftar: 'الإفطار',
+  };
+  return (lang === 'bn' ? bn[name] : ar[name]) || name;
+}
+
+export function localizePrayerDesc(key: string, lang: 'en' | 'bn' | 'ar', isHanafi = false): string {
+  if (lang === 'bn') {
+    const map: Record<string, string> = {
+      Fajr: 'ভোর',
+      Sunrise: 'শুরুক',
+      Dhuhr: 'দুপুর',
+      Asr: isHanafi ? 'বিকাল (হানাফি)' : 'বিকাল',
+      Maghrib: 'সূর্যাস্ত',
+      Isha: 'রাত',
+    };
+    return map[key] || key;
+  }
+  if (lang === 'ar') {
+    const map: Record<string, string> = {
+      Fajr: 'الفجر',
+      Sunrise: 'الشروق',
+      Dhuhr: 'الزوال',
+      Asr: isHanafi ? 'العصر (حنفي)' : 'العصر',
+      Maghrib: 'الغروب',
+      Isha: 'الليل',
+    };
+    return map[key] || key;
+  }
+  const en: Record<string, string> = {
+    Fajr: 'Dawn',
+    Sunrise: 'Shuruq',
+    Dhuhr: 'Noon',
+    Asr: isHanafi ? 'Afternoon (Hanafi)' : 'Afternoon',
+    Maghrib: 'Sunset',
+    Isha: 'Night',
+  };
+  return en[key] || key;
+}
+
+export function localizeCityName(name: string, lang: 'en' | 'bn' | 'ar'): string {
+  if (lang === 'en') return name;
+  const bn: Record<string, string> = {
+    'Dhaka, Bangladesh': 'ঢাকা, বাংলাদেশ',
+    'Chattogram, Bangladesh': 'চট্টগ্রাম, বাংলাদেশ',
+    'Sylhet, Bangladesh': 'সিলেট, বাংলাদেশ',
+    'Rajshahi, Bangladesh': 'রাজশাহী, বাংলাদেশ',
+    'Khulna, Bangladesh': 'খুলনা, বাংলাদেশ',
+    'Barishal, Bangladesh': 'বরিশাল, বাংলাদেশ',
+    'Rangpur, Bangladesh': 'রংপুর, বাংলাদেশ',
+    'Mymensingh, Bangladesh': 'ময়মনসিংহ, বাংলাদেশ',
+    'Makkah, Saudi Arabia': 'মক্কা, সৌদি আরব',
+    'Madinah, Saudi Arabia': 'মদিনা, সৌদি আরব',
+    'Kolkata, India': 'কলকাতা, ভারত',
+    'Kuala Lumpur, Malaysia': 'কুয়ালালামপুর, মালয়েশিয়া',
+    'Istanbul, Türkiye': 'ইস্তানবুল, তুরস্ক',
+    'London, United Kingdom': 'লন্ডন, যুক্তরাজ্য',
+    'New York, USA': 'নিউ ইয়র্ক, যুক্তরাষ্ট্র',
+    'Cairo, Egypt': 'কায়রো, মিশর',
+  };
+  const ar: Record<string, string> = {
+    'Dhaka, Bangladesh': 'دكا، بنغلاديش',
+    'Chattogram, Bangladesh': 'شيتاغونغ، بنغلاديش',
+    'Sylhet, Bangladesh': 'سيلهيت، بنغلاديش',
+    'Rajshahi, Bangladesh': 'راجشاهي، بنغلاديش',
+    'Khulna, Bangladesh': 'خولنا، بنغلاديش',
+    'Barishal, Bangladesh': 'باريشال، بنغلاديش',
+    'Rangpur, Bangladesh': 'رانجبور، بنغلاديش',
+    'Mymensingh, Bangladesh': 'ميمينسينغ، بنغلاديش',
+    'Makkah, Saudi Arabia': 'مكة المكرمة، السعودية',
+    'Madinah, Saudi Arabia': 'المدينة المنورة، السعودية',
+    'Kolkata, India': 'كولكاتا، الهند',
+    'Kuala Lumpur, Malaysia': 'كوالالمبور، ماليزيا',
+    'Istanbul, Türkiye': 'إسطنبول، تركيا',
+    'London, United Kingdom': 'لندن، المملكة المتحدة',
+    'New York, USA': 'نيويورك، الولايات المتحدة',
+    'Cairo, Egypt': 'القاهرة، مصر',
+  };
+  return (lang === 'bn' ? bn[name] : ar[name]) || name;
+}
+
+export function localizePrayerMethod(
+  id: PrayerCalcMethod,
+  lang: 'en' | 'bn' | 'ar'
+): { name: string; description: string } {
+  const base = PRAYER_METHODS[id] || PRAYER_METHODS.karachi;
+  if (lang === 'bn') {
+    const map: Record<PrayerCalcMethod, { name: string; description: string }> = {
+      karachi: {
+        name: 'করাচি (দক্ষিণ এশিয়া / বাংলাদেশ মানদণ্ড)',
+        description: 'ফজর ১৮° · ইশা ১৮° — ইসলামিক সায়েন্সেস বিশ্ববিদ্যালয়, করাচি',
+      },
+      mwl: {
+        name: 'মুসলিম ওয়ার্ল্ড লিগ (MWL)',
+        description: 'ফজর ১৮° · ইশা ১৭° — আন্তর্জাতিক মানদণ্ড',
+      },
+      isna: {
+        name: 'ISNA (উত্তর আমেরিকা)',
+        description: 'ফজর ১৫° · ইশা ১৫° — ইসলামিক সোসাইটি অব নর্থ আমেরিকা',
+      },
+      egypt: {
+        name: 'মিশরীয় সাধারণ কর্তৃপক্ষ',
+        description: 'ফজর ১৯.৫° · ইশা ১৭.৫°',
+      },
+      umm_al_qura: {
+        name: 'উম্মুল কুরা (মক্কা)',
+        description: 'ফজর ১৮.৫° · মাগরিবের ৯০ মিনিট পর ইশা',
+      },
+    };
+    return map[id] || { name: base.name, description: base.description };
+  }
+  if (lang === 'ar') {
+    const map: Record<PrayerCalcMethod, { name: string; description: string }> = {
+      karachi: {
+        name: 'كراتشي (جنوب آسيا / بنغلاديش)',
+        description: 'الفجر ١٨° · العشاء ١٨° — جامعة العلوم الإسلامية بكراتشي',
+      },
+      mwl: {
+        name: 'رابطة العالم الإسلامي',
+        description: 'الفجر ١٨° · العشاء ١٧°',
+      },
+      isna: {
+        name: 'الجمعية الإسلامية لأمريكا الشمالية',
+        description: 'الفجر ١٥° · العشاء ١٥°',
+      },
+      egypt: {
+        name: 'الهيئة المصرية العامة للمساحة',
+        description: 'الفجر ١٩.٥° · العشاء ١٧.٥°',
+      },
+      umm_al_qura: {
+        name: 'أم القرى (مكة المكرمة)',
+        description: 'الفجر ١٨.٥° · العشاء بعد المغرب بـ ٩٠ دقيقة',
+      },
+    };
+    return map[id] || { name: base.name, description: base.description };
+  }
+  return { name: base.name, description: base.description };
+}
+
+export function localizeTime(timeStr: string, lang: 'en' | 'bn' | 'ar'): string {
+  if (lang === 'en') return timeStr;
+  const m = timeStr.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) {
+    return lang === 'bn' ? toBnDigits(timeStr) : toArDigits(timeStr);
+  }
+  const h12 = Number(m[1]);
+  const mm = m[2];
+  const isPM = m[3].toUpperCase() === 'PM';
+  let h24 = h12 % 12;
+  if (isPM) h24 += 12;
+
+  if (lang === 'bn') {
+    let period = 'সকাল';
+    if (h24 < 4) period = 'রাত';
+    else if (h24 < 6) period = 'ভোর';
+    else if (h24 < 12) period = 'সকাল';
+    else if (h24 < 15) period = 'দুপুর';
+    else if (h24 < 17) period = 'বিকাল';
+    else if (h24 < 19) period = 'সন্ধ্যা';
+    else period = 'রাত';
+    return `${period} ${toBnDigits(h12)}:${toBnDigits(mm)}`;
+  }
+
+  const suffix = isPM ? 'م' : 'ص';
+  return `${toArDigits(h12)}:${toArDigits(mm)} ${suffix}`;
+}
+
+export function localizeGregorianDate(date: Date, lang: 'en' | 'bn' | 'ar', includeWeekday = true): string {
+  const weekdaysBn = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
+  const monthsBn = [
+    'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+    'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর',
+  ];
+  if (lang === 'bn') {
+    const wd = weekdaysBn[date.getDay()];
+    const day = toBnDigits(date.getDate());
+    const mon = monthsBn[date.getMonth()];
+    const yr = toBnDigits(date.getFullYear());
+    return includeWeekday ? `${wd}, ${day} ${mon} ${yr}` : `${mon} ${yr}`;
+  }
+  if (lang === 'ar') {
+    try {
+      return date.toLocaleDateString('ar-u-nu-arab', {
+        weekday: includeWeekday ? 'long' : undefined,
+        day: includeWeekday ? 'numeric' : undefined,
+        month: 'long',
+        year: 'numeric',
+      });
+    } catch {
+      return date.toLocaleDateString('en-US', {
+        weekday: includeWeekday ? 'long' : undefined,
+        day: includeWeekday ? 'numeric' : undefined,
+        month: 'long',
+        year: 'numeric',
+      });
+    }
+  }
+  return date.toLocaleDateString('en-US', {
+    weekday: includeWeekday ? 'long' : undefined,
+    day: includeWeekday ? 'numeric' : undefined,
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+export function localizeWeekdayShort(dayIndex: number, lang: 'en' | 'bn' | 'ar'): string {
+  const en = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const bn = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
+  const ar = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+  const idx = ((dayIndex % 7) + 7) % 7;
+  if (lang === 'bn') return bn[idx];
+  if (lang === 'ar') return ar[idx];
+  return en[idx];
+}
+
+export function formatLocalizedNumber(n: number, lang: 'en' | 'bn' | 'ar'): string {
+  const formatted = n.toLocaleString('en-US');
+  if (lang === 'bn') return toBnDigits(formatted);
+  if (lang === 'ar') return toArDigits(formatted);
+  return formatted;
 }
 
 export interface MethodParams {
@@ -92,11 +337,13 @@ export const PRAYER_METHODS: Record<PrayerCalcMethod, MethodParams> = {
 };
 
 export interface PrayerSchedule {
+  sehriEnd: string;
   fajr: string;
   sunrise: string;
   dhuhr: string;
   asr: string;
   maghrib: string;
+  iftar: string;
   isha: string;
   nextPrayer: { name: string; time: string; inMinutes: number };
   dateLabel: string;
@@ -206,12 +453,16 @@ export function calculatePrayerTimes(
     }
   }
 
+  const sehriEnd = fajr - 10 / 60; // Islamic Foundation Bangladesh precautionary Sehri end margin
+
   return {
+    sehriEnd: formatTimeFromHours(sehriEnd),
     fajr: formatTimeFromHours(fajr),
     sunrise: formatTimeFromHours(sunrise),
     dhuhr: formatTimeFromHours(dhuhr),
     asr: formatTimeFromHours(asr),
     maghrib: formatTimeFromHours(maghrib),
+    iftar: formatTimeFromHours(maghrib),
     isha: formatTimeFromHours(isha),
     nextPrayer: {
       name: nextName,
@@ -326,7 +577,14 @@ function gregorianToHijriFallback(date: Date): { day: number; month: number; yea
   return { day: hDay, month: hMonth, year: hYear };
 }
 
-export function getNumericHijriParts(date: Date): { day: number; month: number; year: number } {
+export function getNumericHijriParts(
+  date: Date,
+  adjustmentDays = 0
+): { day: number; month: number; year: number } {
+  const adjusted =
+    adjustmentDays !== 0
+      ? new Date(date.getTime() + adjustmentDays * 86_400_000)
+      : date;
   for (const cal of ['islamic-umalqura', 'islamic-civil', 'islamic']) {
     try {
       const fmt = new Intl.DateTimeFormat(`en-u-ca-${cal}-nu-latn`, {
@@ -334,7 +592,7 @@ export function getNumericHijriParts(date: Date): { day: number; month: number; 
         month: 'numeric',
         year: 'numeric',
       });
-      const parts = fmt.formatToParts(date);
+      const parts = fmt.formatToParts(adjusted);
       const day = Number(parts.find((p) => p.type === 'day')?.value);
       const month = Number(parts.find((p) => p.type === 'month')?.value);
       const year = Number(parts.find((p) => p.type === 'year')?.value);
@@ -345,12 +603,13 @@ export function getNumericHijriParts(date: Date): { day: number; month: number; 
       // try next calendar identifier
     }
   }
-  return gregorianToHijriFallback(date);
+  return gregorianToHijriFallback(adjusted);
 }
 
 export function getHijriDateFormatted(
   date: Date,
-  lang: 'en' | 'bn' | 'ar' = 'en'
+  lang: 'en' | 'bn' | 'ar' = 'en',
+  adjustmentDays = 0
 ): {
   formatted: string;
   day: string;
@@ -358,7 +617,7 @@ export function getHijriDateFormatted(
   year: string;
   gregorian: string;
 } {
-  const { day: dNum, month: mNum, year: yNum } = getNumericHijriParts(date);
+  const { day: dNum, month: mNum, year: yNum } = getNumericHijriParts(date, adjustmentDays);
   const idx = Math.max(0, Math.min(11, mNum - 1));
 
   const monthEn = HIJRI_MONTHS_EN[idx];
@@ -382,18 +641,21 @@ export function getHijriDateFormatted(
     formatted = `${day} ${month} ${year} هـ`;
   }
 
-  const gregorian = date.toLocaleDateString('en-US', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const gregorian = localizeGregorianDate(date, lang, true);
   return { formatted, day, month, year, gregorian };
 }
 
-export function formatMinutesDelta(mins: number): string {
+export function formatMinutesDelta(mins: number, lang: 'en' | 'bn' | 'ar' = 'en'): string {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
+  if (lang === 'bn') {
+    if (h <= 0) return `${toBnDigits(m)} মিনিট`;
+    return `${toBnDigits(h)} ঘণ্টা ${toBnDigits(m)} মিনিট`;
+  }
+  if (lang === 'ar') {
+    if (h <= 0) return `${toArDigits(m)} د`;
+    return `${toArDigits(h)} س ${toArDigits(m)} د`;
+  }
   if (h <= 0) return `${m}m`;
   return `${h}h ${m}m`;
 }

@@ -144,24 +144,24 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <div className="max-w-7xl mx-auto px-8 py-5 flex items-center justify-between gap-4 text-xs text-[var(--qm-ink-muted)]">
           <div className="flex items-center gap-2.5">
             <BrandStarMark className="w-4 h-4 text-[var(--qm-primary)] opacity-80" />
-            <span className="font-semibold text-[var(--qm-ink)]">QURAN MAJID</span>
+            <span className="font-semibold text-[var(--qm-ink)]">{tr.appName}</span>
             <span aria-hidden="true">·</span>
-            <span>Version 1.0.0</span>
+            <span>{tr.versionLabel}</span>
             <span aria-hidden="true">·</span>
-            <span>Developer: Mosaddaq</span>
+            <span>{tr.developerLabel}</span>
           </div>
           <div className="flex items-center gap-4">
             <button
               onClick={() => setActiveTab('tools')}
               className="hover:text-[var(--qm-primary)] transition-colors cursor-pointer"
             >
-              Prayer & Qibla
+              {tr.prayerAndQibla}
             </button>
             <button
               onClick={() => setActiveTab('settings')}
               className="hover:text-[var(--qm-primary)] transition-colors cursor-pointer"
             >
-              Sources & Privacy
+              {tr.sourcesAndPrivacy}
             </button>
           </div>
         </div>
@@ -200,7 +200,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           }`}
         >
           <WifiOff className="w-3.5 h-3.5 text-[var(--qm-gold)]" />
-          Offline Mode — reading from local cache
+          {tr.offlineModeNotice}
         </div>
       )}
 

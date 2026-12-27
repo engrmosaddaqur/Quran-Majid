@@ -13,7 +13,8 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { BN_TRANSLATIONS, EN_TRANSLATIONS, RECITERS } from '../lib/catalog';
+import { BN_TRANSLATIONS, EN_TRANSLATIONS, RECITERS, formatNumber } from '../lib/catalog';
+import { t } from '../lib/i18n';
 import { offlineDB } from '../lib/db';
 import {
   fetchSurahAyahs,
@@ -41,6 +42,8 @@ export const SettingsView: React.FC = () => {
     replaceAllUserData,
   } = useApp();
 
+  const lang = settings.uiLanguage;
+  const tr = t(lang);
   const [storageMB, setStorageMB] = useState(0);
   const [cachedCount, setCachedCount] = useState(0);
   const [batchDownloading, setBatchDownloading] = useState(false);
@@ -155,9 +158,15 @@ export const SettingsView: React.FC = () => {
     <div className="space-y-6 max-w-4xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--qm-primary)]">Preferences & Trust</p>
+          <p className="text-xs font-medium text-[var(--qm-primary)]">
+            {lang === 'bn' ? 'পছন্দ ও নির্ভরযোগ্যতা' : lang === 'ar' ? 'التفضيلات والموثوقية' : 'Preferences & Trust'}
+          </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5">
-            Settings, Offline & Data Integrity
+            {lang === 'bn'
+              ? 'সেটিংস, অফলাইন ও তথ্য যাচাইকরণ'
+              : lang === 'ar'
+              ? 'الإعدادات والتخزين المحلي والتحقق'
+              : 'Settings, Offline & Data Integrity'}
           </h1>
         </div>
         <PWAInstallButton />
@@ -165,11 +174,15 @@ export const SettingsView: React.FC = () => {
 
       {/* Appearance & Interface */}
       <section className="rounded-2xl qm-card p-6 space-y-5">
-        <h2 className="text-sm font-semibold text-[var(--qm-ink)]">Appearance & Language</h2>
+        <h2 className="text-sm font-semibold text-[var(--qm-ink)]">
+          {lang === 'bn' ? 'চেহারা ও ভাষা' : lang === 'ar' ? 'المظهر واللغة' : 'Appearance & Language'}
+        </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
-            <label className="text-xs text-[var(--qm-ink-muted)] block mb-2">Interface Language</label>
+            <label className="text-xs text-[var(--qm-ink-muted)] block mb-2">
+              {lang === 'bn' ? 'অ্যাপের ভাষা' : lang === 'ar' ? 'لغة الواجهة' : 'Interface Language'}
+            </label>
             <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg">
               {(
                 [
@@ -194,13 +207,15 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-xs text-[var(--qm-ink-muted)] block mb-2">Reading Theme</label>
+            <label className="text-xs text-[var(--qm-ink-muted)] block mb-2">
+              {lang === 'bn' ? 'পাঠের থিম' : lang === 'ar' ? 'سمة القراءة' : 'Reading Theme'}
+            </label>
             <div className="flex items-center gap-2">
               {(
                 [
-                  ['light', 'Light', Sun],
-                  ['sepia', 'Sepia', BookOpen],
-                  ['dark', 'Dark', Moon],
+                  ['light', lang === 'bn' ? 'আলো' : lang === 'ar' ? 'فاتح' : 'Light', Sun],
+                  ['sepia', lang === 'bn' ? 'সেপিয়া' : lang === 'ar' ? 'سيبيا' : 'Sepia', BookOpen],
+                  ['dark', lang === 'bn' ? 'অন্ধকার' : lang === 'ar' ? 'داكن' : 'Dark', Moon],
                 ] as Array<[ReadingTheme, string, React.ComponentType<{ className?: string }>]>
               ).map(([val, lbl, Icon]) => (
                 <button
@@ -221,7 +236,9 @@ export const SettingsView: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-[var(--qm-border)]">
           <div>
-            <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">Arabic Script Font</label>
+            <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">
+              {lang === 'bn' ? 'আরবি লিপির ধরন' : lang === 'ar' ? 'خط المصحف' : 'Arabic Script Font'}
+            </label>
             <select
               value={settings.arabicFont}
               onChange={(e) => updateSettings({ arabicFont: e.target.value as ArabicFont })}
@@ -234,7 +251,9 @@ export const SettingsView: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">Default Bengali Translation</label>
+            <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">
+              {lang === 'bn' ? 'ডিফল্ট বাংলা অনুবাদ' : lang === 'ar' ? 'الترجمة البنغالية الافتراضية' : 'Default Bengali Translation'}
+            </label>
             <select
               value={settings.bnEditionId}
               onChange={(e) => updateSettings({ bnEditionId: e.target.value })}
@@ -248,7 +267,9 @@ export const SettingsView: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">Default English Translation</label>
+            <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">
+              {lang === 'bn' ? 'ডিফল্ট ইংরেজি অনুবাদ' : lang === 'ar' ? 'الترجمة الإنجليزية الافتراضية' : 'Default English Translation'}
+            </label>
             <select
               value={settings.enEditionId}
               onChange={(e) => updateSettings({ enEditionId: e.target.value })}
@@ -265,7 +286,9 @@ export const SettingsView: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">Default Reciter</label>
+            <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">
+              {lang === 'bn' ? 'ডিফল্ট কারী' : lang === 'ar' ? 'القارئ الافتراضي' : 'Default Reciter'}
+            </label>
             <select
               value={settings.reciterId}
               onChange={(e) => updateSettings({ reciterId: Number(e.target.value) })}
@@ -273,7 +296,7 @@ export const SettingsView: React.FC = () => {
             >
               {RECITERS.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name} ({r.style})
+                  {lang === 'bn' ? `${r.nameBn} (মুরাত্তাল)` : `${r.name} (${r.style})`}
                 </option>
               ))}
             </select>
@@ -286,7 +309,13 @@ export const SettingsView: React.FC = () => {
                 onChange={(e) => updateSettings({ wakeLockEnabled: e.target.checked })}
                 className="accent-[var(--qm-primary)] w-4 h-4"
               />
-              <span>Screen wake lock while reading</span>
+              <span>
+                {lang === 'bn'
+                  ? 'পড়ার সময় স্ক্রিন চালু রাখুন'
+                  : lang === 'ar'
+                  ? 'إبقاء الشاشة مضاءة أثناء القراءة'
+                  : 'Screen wake lock while reading'}
+              </span>
             </label>
             <div className="inline-flex items-center gap-2 text-xs">
               <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -296,7 +325,9 @@ export const SettingsView: React.FC = () => {
                   onChange={(e) => updateSettings({ remindersEnabled: e.target.checked })}
                   className="accent-[var(--qm-primary)] w-4 h-4"
                 />
-                <span>Daily reminder</span>
+                <span>
+                  {lang === 'bn' ? 'দৈনিক রিমাইন্ডার' : lang === 'ar' ? 'تذكير يومي' : 'Daily reminder'}
+                </span>
               </label>
               {settings.remindersEnabled && (
                 <>
@@ -307,7 +338,9 @@ export const SettingsView: React.FC = () => {
                     className="rounded border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2 py-0.5 text-xs tabular-nums"
                     aria-label="Daily reminder time"
                   />
-                  <span className="text-[11px] text-[var(--qm-ink-muted)]">(saved preference)</span>
+                  <span className="text-[11px] text-[var(--qm-ink-muted)]">
+                    {lang === 'bn' ? '(সংরক্ষিত পছন্দ)' : '(saved preference)'}
+                  </span>
                 </>
               )}
             </div>
@@ -321,45 +354,48 @@ export const SettingsView: React.FC = () => {
           <div>
             <h2 className="text-sm font-semibold text-[var(--qm-ink)] inline-flex items-center gap-2">
               <HardDrive className="w-4 h-4 text-[var(--qm-primary)]" />
-              Offline Download Manager
+              {lang === 'bn' ? 'অফলাইন ডাউনলোড ম্যানেজার' : lang === 'ar' ? 'مدير التنزيل دون اتصال' : 'Offline Download Manager'}
             </h2>
             <p className="text-xs text-[var(--qm-ink-muted)] mt-0.5 tabular-nums">
-              {cachedCount} Surah editions cached locally · ~{storageMB} MB browser storage used
+              {lang === 'bn'
+                ? `${formatNumber(cachedCount, 'bn')}টি সূরা ডিভাইসে সংরক্ষিত · আনুমানিক ${formatNumber(storageMB, 'bn')} মেগাবাইট ব্যবহৃত`
+                : `${cachedCount} Surah editions cached locally · ~${storageMB} MB browser storage used`}
             </p>
           </div>
           <button
             onClick={async () => {
               await offlineDB.clearContentCache();
               await refreshStorageStats();
-              showToast('Cleared cached Surah text data');
+              showToast(lang === 'bn' ? 'সংরক্ষিত সূরা ক্যাশ মুছে ফেলা হয়েছে' : 'Cleared cached Surah text data');
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--qm-border)] text-xs text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)] cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5" /> Clear Cache
+            <Trash2 className="w-3.5 h-3.5" /> {lang === 'bn' ? 'ক্যাশ মুছুন' : 'Clear Cache'}
           </button>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <button
             disabled={batchDownloading}
-            onClick={() => cacheJuzRange(78, 114, 'Juz Amma (Surah 78–114)')}
+            onClick={() => cacheJuzRange(78, 114, lang === 'bn' ? 'আমপারা (সূরা ৭৮–১১৪)' : 'Juz Amma (Surah 78–114)')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-xs font-medium disabled:opacity-50 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" /> Cache Juz Amma (78–114)
+            <Download className="w-3.5 h-3.5" />{' '}
+            {lang === 'bn' ? 'আমপারা সংরক্ষণ (৭৮–১১৪)' : 'Cache Juz Amma (78–114)'}
           </button>
           <button
             disabled={batchDownloading}
-            onClick={() => cacheJuzRange(1, 10, 'Surah 1–10')}
+            onClick={() => cacheJuzRange(1, 10, lang === 'bn' ? 'সূরা ১–১০' : 'Surah 1–10')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium hover:bg-[var(--qm-surface-alt)] disabled:opacity-50 cursor-pointer"
           >
-            Cache Surahs 1–10
+            {lang === 'bn' ? 'সূরা ১–১০ সংরক্ষণ' : 'Cache Surahs 1–10'}
           </button>
           <button
             disabled={batchDownloading}
-            onClick={() => cacheJuzRange(1, 114, 'Full Quran (114 Surahs)')}
+            onClick={() => cacheJuzRange(1, 114, lang === 'bn' ? 'পূর্ণ কুরআন (১১৪ সূরা)' : 'Full Quran (114 Surahs)')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium hover:bg-[var(--qm-surface-alt)] disabled:opacity-50 cursor-pointer"
           >
-            Cache Complete 114 Surahs
+            {lang === 'bn' ? 'সম্পূর্ণ ১১৪ সূরা সংরক্ষণ' : 'Cache Complete 114 Surahs'}
           </button>
         </div>
 
@@ -374,14 +410,25 @@ export const SettingsView: React.FC = () => {
       {/* Bengali Transliteration Dataset Import (Zero AI Fabrication) */}
       <section className="rounded-2xl qm-card p-6 space-y-3">
         <h2 className="text-sm font-semibold text-[var(--qm-ink)]">
-          Verified Bengali Transliteration Dataset (Optional Import)
+          {lang === 'bn'
+            ? 'যাচাইকৃত বাংলা উচ্চারণ ডেটাসেট (ঐচ্ছিক ইমপোর্ট)'
+            : 'Verified Bengali Transliteration Dataset (Optional Import)'}
         </h2>
         <p className="text-xs text-[var(--qm-ink-muted)] leading-relaxed">
-          Bengali pronunciation (বাংলা উচ্চারণ) is displayed by default using a deterministic,
-          rule-based phonetic mapping from verified Arabic diacritics (never AI-generated). If you
-          possess a scholar-reviewed Bengali-script transliteration JSON (formatted as{' '}
-          <code className="text-[var(--qm-ink)]">{`{"1:1": "বিসমিল্লাহির..."}`}</code>), import it
-          here to override the built-in guide offline.
+          {lang === 'bn' ? (
+            <>
+              আরবি হরকত থেকে নির্ধারিত নিয়মভিত্তিক পদ্ধতিতে বাংলা উচ্চারণ প্রদর্শিত হয় (AI দ্বারা তৈরি নয়)। আপনার কাছে আলেম-পর্যালোচিত JSON ফাইল থাকলে (ফরম্যাট:{' '}
+              <code className="text-[var(--qm-ink)]">{`{"1:1": "বিসমিল্লাহির..."}`}</code>) এখানে ইমপোর্ট করতে পারেন।
+            </>
+          ) : (
+            <>
+              Bengali pronunciation (বাংলা উচ্চারণ) is displayed by default using a deterministic,
+              rule-based phonetic mapping from verified Arabic diacritics (never AI-generated). If you
+              possess a scholar-reviewed Bengali-script transliteration JSON (formatted as{' '}
+              <code className="text-[var(--qm-ink)]">{`{"1:1": "বিসমিল্লাহির..."}`}</code>), import it
+              here to override the built-in guide offline.
+            </>
+          )}
         </p>
         <div className="flex flex-wrap items-center gap-2.5 pt-1">
           <input
@@ -395,18 +442,20 @@ export const SettingsView: React.FC = () => {
             onClick={() => translitInputRef.current?.click()}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium hover:bg-[var(--qm-surface-alt)] cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5" /> Import Bengali JSON
+            <Upload className="w-3.5 h-3.5" /> {lang === 'bn' ? 'বাংলা JSON ইমপোর্ট করুন' : 'Import Bengali JSON'}
           </button>
           {Object.keys(bnTranslitMap).length > 0 && (
             <>
               <span className="text-xs text-[var(--qm-primary)] font-medium tabular-nums">
-                Active: {Object.keys(bnTranslitMap).length} verses ({settings.bnTranslitSourceName})
+                {lang === 'bn'
+                  ? `সক্রিয়: ${formatNumber(Object.keys(bnTranslitMap).length, 'bn')} আয়াত (${settings.bnTranslitSourceName})`
+                  : `Active: ${Object.keys(bnTranslitMap).length} verses (${settings.bnTranslitSourceName})`}
               </span>
               <button
                 onClick={clearBnTranslit}
                 className="text-xs text-[var(--qm-ink-muted)] hover:underline cursor-pointer"
               >
-                Remove
+                {lang === 'bn' ? 'মুছুন' : 'Remove'}
               </button>
             </>
           )}
@@ -419,10 +468,12 @@ export const SettingsView: React.FC = () => {
           <div>
             <h2 className="text-sm font-semibold text-[var(--qm-ink)] inline-flex items-center gap-2">
               <Database className="w-4 h-4 text-[var(--qm-primary)]" />
-              Content Integrity Verification
+              {lang === 'bn' ? 'কুরআনের তথ্য যাচাইকরণ' : 'Content Integrity Verification'}
             </h2>
             <p className="text-xs text-[var(--qm-ink-muted)] mt-0.5">
-              Validates 114 Surahs, 30 Juz, 6,236 Ayah total, no duplicates/gaps, and cached verse alignment.
+              {lang === 'bn'
+                ? '১১৪ সূরা, ৩০ পারা, ৬,২৩৬ আয়াত ও সংরক্ষিত সূরার অখণ্ডতা যাচাই করে।'
+                : 'Validates 114 Surahs, 30 Juz, 6,236 Ayah total, no duplicates/gaps, and cached verse alignment.'}
             </p>
           </div>
           <button
@@ -431,7 +482,7 @@ export const SettingsView: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--qm-primary-soft)] text-[var(--qm-primary)] text-xs font-medium cursor-pointer"
           >
             {checkingIntegrity ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-            Run Check
+            {lang === 'bn' ? 'যাচাই করুন' : 'Run Check'}
           </button>
         </div>
 
@@ -439,13 +490,17 @@ export const SettingsView: React.FC = () => {
           <div className="rounded-xl border border-[var(--qm-border)] bg-[var(--qm-bg)] p-4 text-xs space-y-1.5 tabular-nums">
             <p className={`font-semibold ${integrity.passed ? 'text-[var(--qm-primary)]' : 'text-[var(--qm-gold)]'}`}>
               {integrity.passed
-                ? 'All structural integrity checks passed.'
+                ? lang === 'bn'
+                  ? 'সব কাঠামোগত যাচাই সফলভাবে সম্পন্ন হয়েছে।'
+                  : 'All structural integrity checks passed.'
+                : lang === 'bn'
+                ? 'যাচাইকরণে কিছু অসঙ্গতি পাওয়া গেছে।'
                 : 'Integrity check reported discrepancies.'}
             </p>
             <p className="text-[var(--qm-ink-muted)]">
-              Surahs: {integrity.surahCount} / 114 · Juz: {integrity.juzCount} / 30 · Total Ayahs:{' '}
-              {integrity.totalAyahsSum} / {integrity.expectedAyahs} · Cached Surahs checked:{' '}
-              {integrity.cachedSurahsCount}
+              {tr.surahs}: {formatNumber(integrity.surahCount, lang)} / {formatNumber(114, lang)} ·{' '}
+              {tr.juz}: {formatNumber(integrity.juzCount, lang)} / {formatNumber(30, lang)} ·{' '}
+              {tr.ayahs}: {formatNumber(integrity.totalAyahsSum, lang)} / {formatNumber(integrity.expectedAyahs, lang)}
             </p>
             {integrity.alignmentErrors.length > 0 && (
               <p className="text-[var(--qm-gold)]">{integrity.alignmentErrors.join(' · ')}</p>
@@ -456,16 +511,20 @@ export const SettingsView: React.FC = () => {
 
       {/* Personal Data Backup & Restore */}
       <section className="rounded-2xl qm-card p-6 space-y-3">
-        <h2 className="text-sm font-semibold text-[var(--qm-ink)]">Backup & Restore Personal Data</h2>
+        <h2 className="text-sm font-semibold text-[var(--qm-ink)]">
+          {lang === 'bn' ? 'ব্যক্তিগত তথ্যের ব্যাকআপ ও পুনরুদ্ধার' : 'Backup & Restore Personal Data'}
+        </h2>
         <p className="text-xs text-[var(--qm-ink-muted)]">
-          Export bookmarks, folders, notes, highlights, reading streaks, and preferences to a local JSON file.
+          {lang === 'bn'
+            ? 'বুকমার্ক, ফোল্ডার, নোট, হাইলাইট, ধারাবাহিকতা এবং সেটিংস JSON ফাইল হিসেবে সংরক্ষণ করুন।'
+            : 'Export bookmarks, folders, notes, highlights, reading streaks, and preferences to a local JSON file.'}
         </p>
         <div className="flex flex-wrap gap-2.5 pt-1">
           <button
             onClick={handleExportBackup}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium hover:bg-[var(--qm-surface-alt)] cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" /> Export Backup JSON
+            <Download className="w-3.5 h-3.5" /> {lang === 'bn' ? 'ব্যাকআপ এক্সপোর্ট করুন' : 'Export Backup JSON'}
           </button>
           <input
             ref={backupInputRef}
@@ -478,7 +537,7 @@ export const SettingsView: React.FC = () => {
             onClick={() => backupInputRef.current?.click()}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium hover:bg-[var(--qm-surface-alt)] cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5" /> Restore Backup JSON
+            <Upload className="w-3.5 h-3.5" /> {lang === 'bn' ? 'ব্যাকআপ পুনরুদ্ধার করুন' : 'Restore Backup JSON'}
           </button>
         </div>
       </section>
@@ -487,26 +546,42 @@ export const SettingsView: React.FC = () => {
       <section className="rounded-2xl qm-card p-6 space-y-4 text-xs text-[var(--qm-ink-muted)] leading-relaxed">
         <div className="flex items-center gap-2 text-sm font-semibold text-[var(--qm-ink)]">
           <ShieldCheck className="w-4 h-4 text-[var(--qm-primary)]" />
-          Sources, Privacy & About
+          {tr.sourcesAndPrivacy}
         </div>
         <p>
-          <strong className="text-[var(--qm-ink)]">QURAN MAJID</strong> · Version 1.0.0 · Developer:{' '}
-          <strong className="text-[var(--qm-ink)]">Mosaddaq</strong>
+          <strong className="text-[var(--qm-ink)]">{tr.appName}</strong> · {tr.versionLabel} ·{' '}
+          <strong className="text-[var(--qm-ink)]">{tr.developerLabel}</strong>
         </p>
         <p>
-          <strong className="text-[var(--qm-ink)]">Privacy:</strong> Your bookmarks, notes, highlights,
-          and reading history stay strictly on your device. No advertisements are displayed inside the
-          Quran reader. Location and compass permissions are requested only when you tap GPS or Live Sensor.
+          {lang === 'bn' ? (
+            <>
+              <strong className="text-[var(--qm-ink)]">গোপনীয়তা:</strong> আপনার বুকমার্ক, নোট, হাইলাইট ও পাঠের ইতিহাস সম্পূর্ণ আপনার ডিভাইসেই সংরক্ষিত থাকে। কুরআন রিডারে কোনো বিজ্ঞাপন দেখানো হয় না।
+            </>
+          ) : (
+            <>
+              <strong className="text-[var(--qm-ink)]">Privacy:</strong> Your bookmarks, notes, highlights,
+              and reading history stay strictly on your device. No advertisements are displayed inside the
+              Quran reader. Location and compass permissions are requested only when you tap GPS or Live Sensor.
+            </>
+          )}
         </p>
         <p>
-          <strong className="text-[var(--qm-ink)]">Verified Content Sources:</strong> Indo-Pak
-          (Hanafi Nastaleeq) &amp; Uthmani Arabic, Juz/Page mappings, word-by-word meanings (BN/EN),
-          and Bengali/English translations via{' '}
-          <span className="text-[var(--qm-ink)]">Quran.com API v4</span> and{' '}
-          <span className="text-[var(--qm-ink)]">AlQuran.cloud API (Tanzil standard)</span>.
-          Indo-Pak font hosted by <span className="text-[var(--qm-ink)]">Tarteel / QUL</span>. Tafsir
-          and Asbab al-Nuzul via <span className="text-[var(--qm-ink)]">spa5k/tafsir_api</span>. Audio
-          streams via <span className="text-[var(--qm-ink)]">QuranCDN / QuranicAudio</span>.
+          {lang === 'bn' ? (
+            <>
+              <strong className="text-[var(--qm-ink)]">যাচাইকৃত উৎস:</strong> ইন্দো-পাক (হানাফি নাস্তালিক) ও উসমানী আরবি পাঠ, পারা/পৃষ্ঠা বিন্যাস, শব্দার্থ (বাংলা/ইংরেজি) ও অনুবাদ <span className="text-[var(--qm-ink)]">Quran.com API v4</span> এবং <span className="text-[var(--qm-ink)]">AlQuran.cloud</span> থেকে। ইন্দো-পাক ফন্ট <span className="text-[var(--qm-ink)]">Tarteel / QUL</span>, তাফসীর <span className="text-[var(--qm-ink)]">spa5k/tafsir_api</span> এবং অডিও <span className="text-[var(--qm-ink)]">QuranCDN / QuranicAudio</span> থেকে সংগৃহীত।
+            </>
+          ) : (
+            <>
+              <strong className="text-[var(--qm-ink)]">Verified Content Sources:</strong> Indo-Pak
+              (Hanafi Nastaleeq) &amp; Uthmani Arabic, Juz/Page mappings, word-by-word meanings (BN/EN),
+              and Bengali/English translations via{' '}
+              <span className="text-[var(--qm-ink)]">Quran.com API v4</span> and{' '}
+              <span className="text-[var(--qm-ink)]">AlQuran.cloud API (Tanzil standard)</span>.
+              Indo-Pak font hosted by <span className="text-[var(--qm-ink)]">Tarteel / QUL</span>. Tafsir
+              and Asbab al-Nuzul via <span className="text-[var(--qm-ink)]">spa5k/tafsir_api</span>. Audio
+              streams via <span className="text-[var(--qm-ink)]">QuranCDN / QuranicAudio</span>.
+            </>
+          )}
         </p>
       </section>
     </div>

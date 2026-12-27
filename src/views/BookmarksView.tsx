@@ -12,9 +12,12 @@ import { useApp } from '../context/AppContext';
 import {
   TOTAL_MUSHAF_PAGES,
   TOTAL_QURAN_AYAHS,
+  formatNumber,
   getArabicFontClass,
   getDisplayAyahInfo,
 } from '../lib/catalog';
+import { localizeWeekdayShort } from '../lib/islamicTools';
+import { t } from '../lib/i18n';
 import { CircularProgressRing } from '../components/Ornaments';
 
 export const BookmarksView: React.FC = () => {
@@ -37,6 +40,8 @@ export const BookmarksView: React.FC = () => {
     showToast,
   } = useApp();
 
+  const lang = settings.uiLanguage;
+  const tr = t(lang);
   const [tab, setTab] = useState<'bookmarks' | 'notes' | 'routine'>('bookmarks');
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
   const [newFolderName, setNewFolderName] = useState('');
@@ -68,13 +73,13 @@ export const BookmarksView: React.FC = () => {
       d.setDate(d.getDate() - i);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       out.push({
-        label: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        label: localizeWeekdayShort(d.getDay(), lang),
         key,
         count: progress.dailyLog[key] || 0,
       });
     }
     return out;
-  }, [progress.dailyLog]);
+  }, [progress.dailyLog, lang]);
 
   const maxDayCount = Math.max(progress.dailyGoalAyahs, ...last7Days.map((d) => d.count), 1);
 
@@ -86,21 +91,31 @@ export const BookmarksView: React.FC = () => {
       {/* Header & Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--qm-primary)]">Personal Library</p>
+          <p className="text-xs font-medium text-[var(--qm-primary)]">
+            {lang === 'bn' ? 'ব্যক্তিগত লাইব্রেরি' : lang === 'ar' ? 'المكتبة الشخصية' : 'Personal Library'}
+          </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5">
-            Bookmarks, Notes & Routine
+            {lang === 'bn'
+              ? 'বুকমার্ক, নোট ও পাঠের রুটিন'
+              : lang === 'ar'
+              ? 'المرجعيات والملاحظات والورد اليومي'
+              : 'Bookmarks, Notes & Routine'}
           </h1>
           <p className="text-xs text-[var(--qm-ink-muted)] mt-1">
-            Stored privately on your device by default. Export anytime from Settings.
+            {lang === 'bn'
+              ? 'সব তথ্য আপনার ডিভাইসেই নিরাপদে সংরক্ষিত থাকে। সেটিংস থেকে যেকোনো সময় এক্সপোর্ট করতে পারবেন।'
+              : lang === 'ar'
+              ? 'تُحفظ خصوصيتك محلياً على جهازك. يمكنك التصدير في أي وقت من الإعدادات.'
+              : 'Stored privately on your device by default. Export anytime from Settings.'}
           </p>
         </div>
 
         <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg w-fit">
           {(
             [
-              ['bookmarks', `Bookmarks (${bookmarks.length})`],
-              ['notes', `Notes (${notesList.length})`],
-              ['routine', 'Goals & Khatam'],
+              ['bookmarks', `${tr.bookmarkLabel} (${formatNumber(bookmarks.length, lang)})`],
+              ['notes', `${tr.manageNotesLabel} (${formatNumber(notesList.length, lang)})`],
+              ['routine', lang === 'bn' ? 'লক্ষ্য ও খতম' : lang === 'ar' ? 'الأهداف والختم' : 'Goals & Khatam'],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -124,7 +139,9 @@ export const BookmarksView: React.FC = () => {
           {/* Folders Sidebar */}
           <aside className="lg:col-span-4 space-y-4">
             <div className="rounded-2xl qm-card p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-[var(--qm-ink)]">Folders</h2>
+              <h2 className="text-sm font-semibold text-[var(--qm-ink)]">
+                {lang === 'bn' ? 'ফোল্ডারসমূহ' : lang === 'ar' ? 'المجلدات' : 'Folders'}
+              </h2>
               <div className="space-y-1">
                 <button
                   onClick={() => setSelectedFolder('all')}
@@ -134,8 +151,8 @@ export const BookmarksView: React.FC = () => {
                       : 'text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)]'
                   }`}
                 >
-                  <span>All Bookmarks</span>
-                  <span className="tabular-nums">{bookmarks.length}</span>
+                  <span>{lang === 'bn' ? 'সকল বুকমার্ক' : lang === 'ar' ? 'جميع المرجعيات' : 'All Bookmarks'}</span>
+                  <span className="tabular-nums">{formatNumber(bookmarks.length, lang)}</span>
                 </button>
                 {folders.map((f) => {
                   const count = bookmarks.filter((b) => b.folderId === f.id).length;
@@ -153,7 +170,7 @@ export const BookmarksView: React.FC = () => {
                         className="flex-1 text-left text-xs font-medium flex justify-between items-center cursor-pointer"
                       >
                         <span className="truncate">{f.name}</span>
-                        <span className="tabular-nums ml-2">{count}</span>
+                        <span className="tabular-nums ml-2">{formatNumber(count, lang)}</span>
                       </button>
                       {f.id !== 'favorites' && (
                         <button
@@ -178,7 +195,7 @@ export const BookmarksView: React.FC = () => {
                   if (!newFolderName.trim()) return;
                   addFolder(newFolderName);
                   setNewFolderName('');
-                  showToast('Folder created');
+                  showToast(lang === 'bn' ? 'নতুন ফোল্ডার তৈরি হয়েছে' : 'Folder created');
                 }}
                 className="flex gap-2 pt-3 border-t border-[var(--qm-border)]"
               >
@@ -186,7 +203,7 @@ export const BookmarksView: React.FC = () => {
                   type="text"
                   value={newFolderName}
                   onChange={(e) => setNewFolderName(e.target.value)}
-                  placeholder="New folder name…"
+                  placeholder={lang === 'bn' ? 'নতুন ফোল্ডারের নাম…' : lang === 'ar' ? 'اسم مجلد جديد…' : 'New folder name…'}
                   className="flex-1 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 text-xs outline-none"
                 />
                 <button
@@ -203,7 +220,8 @@ export const BookmarksView: React.FC = () => {
             {progress.recentSurahs.length > 0 && (
               <div className="rounded-2xl qm-card p-5 space-y-3">
                 <h2 className="text-sm font-semibold text-[var(--qm-ink)] inline-flex items-center gap-1.5">
-                  <History className="w-4 h-4 text-[var(--qm-primary)]" /> Recently Read
+                  <History className="w-4 h-4 text-[var(--qm-primary)]" />{' '}
+                  {lang === 'bn' ? 'সম্প্রতি পড়া হয়েছে' : lang === 'ar' ? 'قرأت مؤخراً' : 'Recently Read'}
                 </h2>
                 <div className="space-y-1.5">
                   {progress.recentSurahs.slice(0, 6).map((r) => {
@@ -215,12 +233,18 @@ export const BookmarksView: React.FC = () => {
                         className="w-full py-1.5 px-2 rounded-lg hover:bg-[var(--qm-surface-alt)] flex justify-between items-center text-xs cursor-pointer"
                       >
                         <span className="font-medium text-[var(--qm-ink)]">
-                          {s?.nameSimple || `Surah ${r.surahId}`}
+                          {s
+                            ? lang === 'bn'
+                              ? s.nameBengali
+                              : s.nameSimple
+                            : `${lang === 'bn' ? 'সূরা' : 'Surah'} ${formatNumber(r.surahId, lang)}`}
                         </span>
                         <span className="text-[var(--qm-ink-muted)] tabular-nums">
                           {(() => {
                             const rInfo = getDisplayAyahInfo(r.surahId, r.ayahNumber);
-                            return rInfo.isOpeningBismillah ? 'Bismillah' : `Ayah ${rInfo.label}`;
+                            return rInfo.isOpeningBismillah
+                              ? tr.bismillahLabel
+                              : `${lang === 'bn' ? 'আয়াত' : lang === 'ar' ? 'آية' : 'Ayah'} ${formatNumber(rInfo.label, lang)}`;
                           })()}
                         </span>
                       </button>
@@ -237,10 +261,14 @@ export const BookmarksView: React.FC = () => {
               <div className="rounded-2xl qm-card p-10 text-center space-y-2">
                 <Bookmark className="w-7 h-7 text-[var(--qm-gold)] mx-auto" />
                 <p className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
-                  No Bookmarks Here Yet
+                  {lang === 'bn' ? 'এখনও কোনো বুকমার্ক নেই' : lang === 'ar' ? 'لا توجد مرجعيات بعد' : 'No Bookmarks Here Yet'}
                 </p>
                 <p className="text-sm text-[var(--qm-ink-muted)]">
-                  Tap the bookmark icon on any Ayah while reading to save it for quick return.
+                  {lang === 'bn'
+                    ? 'পড়ার সময় যেকোনো আয়াতের বুকমার্ক আইকনে ট্যাপ করে সংরক্ষণ করুন।'
+                    : lang === 'ar'
+                    ? 'اضغط على أيقونة المرجعية بجانب أي آية لحفظها.'
+                    : 'Tap the bookmark icon on any Ayah while reading to save it for quick return.'}
                 </p>
               </div>
             ) : (
@@ -253,7 +281,7 @@ export const BookmarksView: React.FC = () => {
                         onClick={() => openSurah(bm.surahId, bm.ayahNumber)}
                         className="text-sm font-semibold text-[var(--qm-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer tabular-nums"
                       >
-                        {s?.nameSimple || `Surah ${bm.surahId}`} ({getDisplayAyahInfo(bm.surahId, bm.ayahNumber).verseKeyLabel})
+                        {s ? (lang === 'bn' ? s.nameBengali : lang === 'ar' ? s.nameArabic : s.nameSimple) : `${lang === 'bn' ? 'সূরা' : lang === 'ar' ? 'سورة' : 'Surah'} ${formatNumber(bm.surahId, lang)}`} ({formatNumber(getDisplayAyahInfo(bm.surahId, bm.ayahNumber).verseKeyLabel, lang)})
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                       <select
@@ -286,7 +314,11 @@ export const BookmarksView: React.FC = () => {
             {highlightsList.length > 0 && (
               <div className="pt-4 space-y-3">
                 <h3 className="text-sm font-semibold text-[var(--qm-ink)]">
-                  Highlighted Verses ({highlightsList.length})
+                  {lang === 'bn'
+                    ? `হাইলাইট করা আয়াতসমূহ (${formatNumber(highlightsList.length, lang)})`
+                    : lang === 'ar'
+                    ? `الآيات المميزة (${formatNumber(highlightsList.length, lang)})`
+                    : `Highlighted Verses (${highlightsList.length})`}
                 </h3>
                 <div className="flex flex-wrap gap-2">
                   {highlightsList.map((hl) => (
@@ -320,10 +352,14 @@ export const BookmarksView: React.FC = () => {
             <div className="rounded-2xl qm-card p-10 text-center space-y-2">
               <StickyNote className="w-7 h-7 text-[var(--qm-gold)] mx-auto" />
               <p className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
-                No Personal Notes Yet
+                {lang === 'bn' ? 'এখনও কোনো ব্যক্তিগত নোট নেই' : lang === 'ar' ? 'لا توجد ملاحظات بعد' : 'No Personal Notes Yet'}
               </p>
               <p className="text-sm text-[var(--qm-ink-muted)]">
-                Open the action menu (···) on any verse inside the reader to add a personal study note.
+                {lang === 'bn'
+                  ? 'রিডারে যেকোনো আয়াতের মেনু (···) থেকে ব্যক্তিগত নোট যোগ করুন।'
+                  : lang === 'ar'
+                  ? 'افتح قائمة الخيارات (···) بجانب أي آية لإضافة ملاحظة.'
+                  : 'Open the action menu (···) on any verse inside the reader to add a personal study note.'}
               </p>
             </div>
           ) : (
@@ -336,7 +372,8 @@ export const BookmarksView: React.FC = () => {
                       onClick={() => openSurah(n.surahId, n.ayahNumber)}
                       className="text-sm font-semibold text-[var(--qm-primary)] hover:underline tabular-nums cursor-pointer"
                     >
-                      {s?.nameSimple || `Surah ${n.surahId}`} · {getDisplayAyahInfo(n.surahId, n.ayahNumber).verseKeyLabel}
+                      {s ? (lang === 'bn' ? s.nameBengali : s.nameSimple) : `${lang === 'bn' ? 'সূরা' : 'Surah'} ${formatNumber(n.surahId, lang)}`} ·{' '}
+                      {formatNumber(getDisplayAyahInfo(n.surahId, n.ayahNumber).verseKeyLabel, lang)}
                     </button>
                     <button
                       onClick={() => deleteNote(n.verseKey)}
@@ -368,14 +405,18 @@ export const BookmarksView: React.FC = () => {
                     percent={Math.min(100, Math.round((progress.todayAyahsRead / Math.max(1, progress.dailyGoalAyahs)) * 100))}
                     size={54}
                     strokeWidth={4.5}
-                    label={`${Math.min(100, Math.round((progress.todayAyahsRead / Math.max(1, progress.dailyGoalAyahs)) * 100))}%`}
+                    label={`${formatNumber(Math.min(100, Math.round((progress.todayAyahsRead / Math.max(1, progress.dailyGoalAyahs)) * 100)), lang)}%`}
                   />
                   <div className="min-w-0">
                     <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
-                      Daily Reading Goal
+                      {lang === 'bn' ? 'দৈনিক পাঠের লক্ষ্য' : lang === 'ar' ? 'هدف القراءة اليومي' : 'Daily Reading Goal'}
                     </h2>
                     <p className="text-xs text-[var(--qm-ink-muted)] tabular-nums">
-                      Today: {progress.todayAyahsRead} / {progress.dailyGoalAyahs} ayahs · Streak: {progress.streakDays}d
+                      {lang === 'bn'
+                        ? `আজ: ${formatNumber(progress.todayAyahsRead, 'bn')} / ${formatNumber(progress.dailyGoalAyahs, 'bn')} আয়াত · ধারাবাহিকতা: ${formatNumber(progress.streakDays, 'bn')} দিন`
+                        : lang === 'ar'
+                        ? `اليوم: ${formatNumber(progress.todayAyahsRead, 'ar')} / ${formatNumber(progress.dailyGoalAyahs, 'ar')} آية · المواظبة: ${formatNumber(progress.streakDays, 'ar')} يوم`
+                        : `Today: ${progress.todayAyahsRead} / ${progress.dailyGoalAyahs} ayahs · Streak: ${progress.streakDays}d`}
                     </p>
                   </div>
                 </div>
@@ -415,7 +456,7 @@ export const BookmarksView: React.FC = () => {
                   return (
                     <div key={d.key} className="flex flex-col items-center gap-1.5 h-full justify-end">
                       <span className="text-[10px] text-[var(--qm-ink-muted)] tabular-nums">
-                        {d.count}
+                        {formatNumber(d.count, lang)}
                       </span>
                       <div className="w-full flex-1 flex items-end">
                         <div
@@ -438,10 +479,14 @@ export const BookmarksView: React.FC = () => {
             <div className="rounded-2xl qm-card p-6 space-y-5">
               <div>
                 <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
-                  Khatam & Ramadan Planner
+                  {lang === 'bn' ? 'খতম ও রমজান প্ল্যানার' : lang === 'ar' ? 'خطة الختم ورمضان' : 'Khatam & Ramadan Planner'}
                 </h2>
                 <p className="text-xs text-[var(--qm-ink-muted)] mt-0.5">
-                  Choose how many days you want to complete all 604 pages of the Holy Quran.
+                  {lang === 'bn'
+                    ? 'কত দিনে পবিত্র কুরআনের সব ৬০৪ পৃষ্ঠা সম্পন্ন করতে চান তা নির্বাচন করুন।'
+                    : lang === 'ar'
+                    ? 'اختر عدد الأيام لختم جميع صفحات المصحف (٦٠٤ صفحة).'
+                    : 'Choose how many days you want to complete all 604 pages of the Holy Quran.'}
                 </p>
               </div>
 
@@ -456,7 +501,7 @@ export const BookmarksView: React.FC = () => {
                         : 'border-[var(--qm-border)] hover:bg-[var(--qm-surface-alt)]'
                     }`}
                   >
-                    {days} Days
+                    {formatNumber(days, lang)} {tr.daysUnit}
                   </button>
                 ))}
               </div>
@@ -464,30 +509,48 @@ export const BookmarksView: React.FC = () => {
               <div className="grid grid-cols-3 gap-3 pt-2 border-t border-[var(--qm-border)] text-center">
                 <div>
                   <p className="text-xl font-semibold text-[var(--qm-primary)] tabular-nums">
-                    {dailyPagesKhatam}
+                    {formatNumber(dailyPagesKhatam, lang)}
                   </p>
-                  <p className="text-[11px] text-[var(--qm-ink-muted)]">Pages / day</p>
+                  <p className="text-[11px] text-[var(--qm-ink-muted)]">
+                    {lang === 'bn' ? 'পৃষ্ঠা / দিন' : lang === 'ar' ? 'صفحة / يوم' : 'Pages / day'}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xl font-semibold text-[var(--qm-ink)] tabular-nums">
-                    {dailyAyahsKhatam}
+                    {formatNumber(dailyAyahsKhatam, lang)}
                   </p>
-                  <p className="text-[11px] text-[var(--qm-ink-muted)]">Ayahs / day</p>
+                  <p className="text-[11px] text-[var(--qm-ink-muted)]">
+                    {lang === 'bn' ? 'আয়াত / দিন' : lang === 'ar' ? 'آية / يوم' : 'Ayahs / day'}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xl font-semibold text-[var(--qm-gold)] tabular-nums">
-                    {(30 / Math.max(1, progress.khatamPlan.targetDays)).toFixed(1)}
+                    {formatNumber((30 / Math.max(1, progress.khatamPlan.targetDays)).toFixed(1), lang)}
                   </p>
-                  <p className="text-[11px] text-[var(--qm-ink-muted)]">Juz / day</p>
+                  <p className="text-[11px] text-[var(--qm-ink-muted)]">
+                    {lang === 'bn' ? 'পারা / দিন' : lang === 'ar' ? 'جزء / يوم' : 'Juz / day'}
+                  </p>
                 </div>
               </div>
 
               <p className="text-xs text-[var(--qm-ink-muted)]">
-                Tip: Dividing {dailyPagesKhatam} pages across 5 daily prayers equals roughly{' '}
-                <strong className="text-[var(--qm-ink)]">
-                  {Math.max(1, Math.ceil(dailyPagesKhatam / 5))} pages per Salah
-                </strong>
-                .
+                {lang === 'bn' ? (
+                  <>
+                    পরামর্শ: প্রতিদিন {formatNumber(dailyPagesKhatam, 'bn')} পৃষ্ঠা ৫ ওয়াক্ত নামাজে ভাগ করলে প্রতি ওয়াক্তে প্রায়{' '}
+                    <strong className="text-[var(--qm-ink)]">
+                      {formatNumber(Math.max(1, Math.ceil(dailyPagesKhatam / 5)), 'bn')} পৃষ্ঠা
+                    </strong>{' '}
+                    পড়লেই যথেষ্ট।
+                  </>
+                ) : (
+                  <>
+                    Tip: Dividing {dailyPagesKhatam} pages across 5 daily prayers equals roughly{' '}
+                    <strong className="text-[var(--qm-ink)]">
+                      {Math.max(1, Math.ceil(dailyPagesKhatam / 5))} pages per Salah
+                    </strong>
+                    .
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -497,17 +560,19 @@ export const BookmarksView: React.FC = () => {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
-                  30-Juz Completion Tracker
+                  {lang === 'bn' ? '৩০ পারা খতম ট্র্যাকার' : lang === 'ar' ? 'متابع إتمام ٣٠ جزءاً' : '30-Juz Completion Tracker'}
                 </h2>
                 <p className="text-xs text-[var(--qm-ink-muted)] tabular-nums">
-                  {progress.completedJuz.length} of 30 Juz completed ({Math.round((progress.completedJuz.length / 30) * 100)}%)
+                  {lang === 'bn'
+                    ? `৩০ পারার মধ্যে ${formatNumber(progress.completedJuz.length, 'bn')}টি সম্পন্ন (${formatNumber(Math.round((progress.completedJuz.length / 30) * 100), 'bn')}%)`
+                    : `${progress.completedJuz.length} of 30 Juz completed (${Math.round((progress.completedJuz.length / 30) * 100)}%)`}
                 </p>
               </div>
               <CircularProgressRing
                 percent={Math.round((progress.completedJuz.length / 30) * 100)}
                 size={56}
                 strokeWidth={4.5}
-                label={`${progress.completedJuz.length}/30`}
+                label={`${formatNumber(progress.completedJuz.length, lang)}/${formatNumber(30, lang)}`}
               />
             </div>
             <div className="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-10 gap-2.5">
@@ -523,7 +588,9 @@ export const BookmarksView: React.FC = () => {
                         : 'border-[var(--qm-border)] bg-[var(--qm-bg)] text-[var(--qm-ink)] hover:border-[var(--qm-primary)]/50'
                     }`}
                   >
-                    <span>Juz {num}</span>
+                    <span>
+                      {tr.juz} {formatNumber(num, lang)}
+                    </span>
                     {done && <Check className="w-3 h-3 mt-0.5" />}
                   </button>
                 );

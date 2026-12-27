@@ -264,6 +264,7 @@ export interface AppSettings {
   prayerMethod: PrayerCalcMethod;
   asrSchool: AsrSchool;
   prayerLocation: PrayerLocation;
+  hijriAdjustmentDays: number;
   hasCustomBnTranslit: boolean;
   bnTranslitSourceName: string;
 }

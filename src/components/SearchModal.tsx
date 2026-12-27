@@ -9,7 +9,8 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { getArabicFontClass, getDisplayAyahInfo } from '../lib/catalog';
+import { formatNumber, getArabicFontClass, getDisplayAyahInfo } from '../lib/catalog';
+import { t } from '../lib/i18n';
 import { searchQuranVerses, type SearchMatch } from '../lib/quranApi';
 
 export const SearchModal: React.FC = () => {
@@ -27,6 +28,8 @@ export const SearchModal: React.FC = () => {
     settings,
   } = useApp();
 
+  const lang = settings.uiLanguage;
+  const tr = t(lang);
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<'all' | 'bn' | 'en' | 'ar'>('all');
   const [matches, setMatches] = useState<SearchMatch[]>([]);
@@ -135,7 +138,13 @@ export const SearchModal: React.FC = () => {
                 setQuery(e.target.value);
                 setSearched(false);
               }}
-              placeholder="Search Surah, Ayah (e.g. 2:255), Juz 30, Arabic, বাংলা, or English…"
+              placeholder={
+                lang === 'bn'
+                  ? 'সূরা, আয়াত (যেমন ২:২৫৫), পারা ৩০, আরবি, বাংলা বা ইংরেজিতে খুঁজুন…'
+                  : lang === 'ar'
+                  ? 'ابحث عن سورة أو آية (مثال ٢:٢٥٥) أو جزء…'
+                  : 'Search Surah, Ayah (e.g. 2:255), Juz 30, Arabic, বাংলা, or English…'
+              }
               className="flex-1 bg-transparent text-sm sm:text-base text-[var(--qm-ink)] placeholder:text-[var(--qm-ink-muted)] outline-none"
             />
             {query && (
@@ -156,7 +165,7 @@ export const SearchModal: React.FC = () => {
               type="submit"
               className="px-3.5 py-2 rounded-lg text-xs font-medium bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] hover:bg-[var(--qm-primary-hover)] whitespace-nowrap cursor-pointer"
             >
-              Search
+              {tr.search}
             </button>
             <button
               type="button"
@@ -172,7 +181,7 @@ export const SearchModal: React.FC = () => {
           <div className="flex items-center gap-1 mt-3 p-1 bg-[var(--qm-surface-alt)] rounded-lg w-fit">
             {(
               [
-                ['all', 'All'],
+                ['all', tr.allLabel],
                 ['bn', 'বাংলা'],
                 ['en', 'English'],
                 ['ar', 'العربية'],
@@ -210,11 +219,13 @@ export const SearchModal: React.FC = () => {
               className="w-full flex items-center justify-between p-3.5 rounded-xl bg-[var(--qm-primary-soft)] hover:opacity-90 transition-opacity text-left cursor-pointer"
             >
               <div>
-                <p className="text-xs font-medium text-[var(--qm-primary)]">Direct Jump</p>
+                <p className="text-xs font-medium text-[var(--qm-primary)]">
+                  {lang === 'bn' ? 'সরাসরি যান' : lang === 'ar' ? 'انتقال مباشر' : 'Direct Jump'}
+                </p>
                 <p className="text-sm font-semibold text-[var(--qm-ink)] mt-0.5">
                   {referenceJump.type === 'ayah'
-                    ? `${referenceJump.surah.nameSimple} (${referenceJump.surah.id}:${referenceJump.ayah}) — ${referenceJump.surah.nameBengali}`
-                    : `Juz ${referenceJump.juz.juzNumber} — Start at ${referenceJump.surahId}:${referenceJump.ayah}`}
+                    ? `${lang === 'bn' ? referenceJump.surah.nameBengali : referenceJump.surah.nameSimple} (${formatNumber(`${referenceJump.surah.id}:${referenceJump.ayah}`, lang)}) — ${lang === 'bn' ? referenceJump.surah.nameSimple : referenceJump.surah.nameBengali}`
+                    : `${tr.juz} ${formatNumber(referenceJump.juz.juzNumber, lang)} — ${formatNumber(`${referenceJump.surahId}:${referenceJump.ayah}`, lang)}`}
                 </p>
               </div>
               <ArrowUpRight className="w-4 h-4 text-[var(--qm-primary)]" />
@@ -224,7 +235,7 @@ export const SearchModal: React.FC = () => {
           {/* Matching Surahs */}
           {matchedSurahs.length > 0 && (
             <div>
-              <h4 className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">Surahs</h4>
+              <h4 className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">{tr.surahs}</h4>
               <div className="divide-y divide-[var(--qm-border)] border border-[var(--qm-border)] rounded-xl overflow-hidden">
                 {matchedSurahs.map((s) => (
                   <button
@@ -237,18 +248,18 @@ export const SearchModal: React.FC = () => {
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="text-xs font-semibold tabular-nums text-[var(--qm-primary)] w-7">
-                        {s.id}
+                        {formatNumber(s.id, lang)}
                       </span>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-[var(--qm-ink)] truncate">
-                          {s.nameSimple}{' '}
+                          {lang === 'bn' ? s.nameBengali : s.nameSimple}{' '}
                           <span className="font-normal text-[var(--qm-ink-muted)]">
-                            · {s.nameBengali}
+                            · {lang === 'bn' ? s.nameSimple : s.nameBengali}
                           </span>
                         </p>
                         <p className="text-xs text-[var(--qm-ink-muted)]">
-                          {s.nameEnglishMeaning} · {s.versesCount} Ayahs ·{' '}
-                          {s.revelationPlace === 'makkah' ? 'Makki' : 'Madani'}
+                          {s.nameEnglishMeaning} · {formatNumber(s.versesCount, lang)} {lang === 'bn' ? 'আয়াত' : lang === 'ar' ? 'آية' : 'Ayahs'} ·{' '}
+                          {s.revelationPlace === 'makkah' ? tr.makki : tr.madani}
                         </p>
                       </div>
                     </div>
@@ -265,21 +276,43 @@ export const SearchModal: React.FC = () => {
           {loading && (
             <div className="py-10 flex flex-col items-center gap-2 text-sm text-[var(--qm-ink-muted)]">
               <Loader2 className="w-5 h-5 animate-spin text-[var(--qm-primary)]" />
-              Searching verified Quran texts…
+              {lang === 'bn'
+                ? 'যাচাইকৃত কুরআনের পাঠ খোঁজা হচ্ছে…'
+                : lang === 'ar'
+                ? 'جارٍ البحث في النصوص المعتمدة…'
+                : 'Searching verified Quran texts…'}
             </div>
           )}
 
           {!loading && searched && matches.length === 0 && (
             <div className="py-8 text-center text-sm text-[var(--qm-ink-muted)]">
-              No verses matched “{query}”. Try a simpler word, Surah name, or reference like{' '}
-              <span className="font-medium text-[var(--qm-ink)]">2:255</span>.
+              {lang === 'bn' ? (
+                <>
+                  “{query}” এর জন্য কোনো আয়াত পাওয়া যায়নি। অন্য কোনো শব্দ, সূরার নাম বা{' '}
+                  <span className="font-medium text-[var(--qm-ink)]">2:255</span> লিখে চেষ্টা করুন।
+                </>
+              ) : lang === 'ar' ? (
+                <>
+                  لم يتم العثور على آيات مطابقة لـ “{query}”. جرب كلمة أخرى أو مرجعًا مثل{' '}
+                  <span className="font-medium text-[var(--qm-ink)]">2:255</span>.
+                </>
+              ) : (
+                <>
+                  No verses matched “{query}”. Try a simpler word, Surah name, or reference like{' '}
+                  <span className="font-medium text-[var(--qm-ink)]">2:255</span>.
+                </>
+              )}
             </div>
           )}
 
           {!loading && matches.length > 0 && (
             <div>
               <h4 className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">
-                Verse Matches ({matches.length})
+                {lang === 'bn'
+                  ? `প্রাপ্ত আয়াতসমূহ (${formatNumber(matches.length, lang)})`
+                  : lang === 'ar'
+                  ? `الآيات المطابقة (${formatNumber(matches.length, lang)})`
+                  : `Verse Matches (${matches.length})`}
               </h4>
               <div className="space-y-2.5">
                 {matches.map((m) => {
@@ -349,12 +382,14 @@ export const SearchModal: React.FC = () => {
               {searchHistory.length > 0 && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-xs font-medium text-[var(--qm-ink-muted)]">Recent Searches</h4>
+                    <h4 className="text-xs font-medium text-[var(--qm-ink-muted)]">
+                      {lang === 'bn' ? 'সাম্প্রতিক অনুসন্ধান' : lang === 'ar' ? 'عمليات البحث الأخيرة' : 'Recent Searches'}
+                    </h4>
                     <button
                       onClick={clearSearchHistory}
                       className="inline-flex items-center gap-1 text-xs text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)] cursor-pointer"
                     >
-                      <Trash2 className="w-3 h-3" /> Clear
+                      <Trash2 className="w-3 h-3" /> {lang === 'bn' ? 'মুছুন' : lang === 'ar' ? 'مسح' : 'Clear'}
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -375,7 +410,11 @@ export const SearchModal: React.FC = () => {
               {savedSearch.length > 0 && (
                 <div>
                   <h4 className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">
-                    Favorite Search Results ({savedSearch.length})
+                    {lang === 'bn'
+                      ? `সংরক্ষিত অনুসন্ধান ফলাফল (${formatNumber(savedSearch.length, lang)})`
+                      : lang === 'ar'
+                      ? `نتائج البحث المحفوظة (${formatNumber(savedSearch.length, lang)})`
+                      : `Favorite Search Results (${savedSearch.length})`}
                   </h4>
                   <div className="space-y-2">
                     {savedSearch.map((s) => (
@@ -388,7 +427,7 @@ export const SearchModal: React.FC = () => {
                         className="w-full p-3 rounded-xl border border-[var(--qm-border)] hover:bg-[var(--qm-surface-alt)] text-left cursor-pointer"
                       >
                         <p className="text-xs font-semibold text-[var(--qm-primary)] tabular-nums">
-                          {getDisplayAyahInfo(s.surahId, s.ayahNumber).verseKeyLabel}
+                          {formatNumber(getDisplayAyahInfo(s.surahId, s.ayahNumber).verseKeyLabel, lang)}
                         </p>
                         <p className="text-xs text-[var(--qm-ink-muted)] line-clamp-2 mt-0.5">
                           {s.text}
@@ -400,9 +439,13 @@ export const SearchModal: React.FC = () => {
               )}
 
               <div className="text-xs text-[var(--qm-ink-muted)] pt-2 border-t border-[var(--qm-border)]">
-                Tip: Try <button onClick={() => setQuery('2:255')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">2:255</button>,{' '}
-                <button onClick={() => setQuery('Juz 30')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">Juz 30</button>,{' '}
-                <button onClick={() => runSearch('mercy')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">mercy</button>, or{' '}
+                {lang === 'bn' ? 'উদাহরণ: ' : lang === 'ar' ? 'مثال: ' : 'Tip: Try '}
+                <button onClick={() => setQuery('2:255')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">2:255</button>,{' '}
+                <button onClick={() => setQuery('Juz 30')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">
+                  {lang === 'bn' ? 'পারা ৩০' : 'Juz 30'}
+                </button>,{' '}
+                <button onClick={() => runSearch('mercy')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">mercy</button>
+                {lang === 'bn' ? ' বা ' : lang === 'ar' ? ' أو ' : ', or '}
                 <button onClick={() => runSearch('রহমত')} className="text-[var(--qm-primary)] hover:underline cursor-pointer font-bengali">রহমত</button>.
               </div>
             </div>

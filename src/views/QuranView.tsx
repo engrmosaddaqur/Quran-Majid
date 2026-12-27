@@ -30,6 +30,7 @@ import {
   BN_TRANSLATIONS,
   EN_TRANSLATIONS,
   TOTAL_MUSHAF_PAGES,
+  formatNumber,
   getArabicFontClass,
   getDisplayArabicText,
   getDisplayAyahInfo,
@@ -90,7 +91,12 @@ export const QuranView: React.FC = () => {
     showToast,
   } = useApp();
 
-  const tr = t(settings.uiLanguage);
+  const lang = settings.uiLanguage;
+  const tr = t(lang);
+  const ayahWord = lang === 'bn' ? 'আয়াত' : lang === 'ar' ? 'آية' : 'ayahs';
+  const surahWord = lang === 'bn' ? 'সূরা' : lang === 'ar' ? 'سورة' : 'Surah';
+  const pageShort = lang === 'bn' ? 'পৃ.' : lang === 'ar' ? 'ص.' : 'p.';
+  const rukuWord = lang === 'bn' ? 'রুকু' : lang === 'ar' ? 'ركوع' : 'Ruku';
 
   const [mode, setMode] = useState<'index' | 'reader'>(readerTarget.ts > 0 ? 'reader' : 'index');
   const [indexTab, setIndexTab] = useState<'surah' | 'juz' | 'page'>('surah');
@@ -354,12 +360,22 @@ export const QuranView: React.FC = () => {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-medium text-[var(--qm-primary)]">Al-Quran al-Kareem</p>
+            <p className="text-xs font-medium text-[var(--qm-primary)]">
+              {lang === 'bn' ? 'আল-কুরআনুল কারীম' : lang === 'ar' ? 'القرآن الكريم' : 'Al-Quran al-Kareem'}
+            </p>
             <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5">
-              Surah, Juz & Mushaf Index
+              {lang === 'bn'
+                ? 'সূরা, পারা ও মুসহাফ সূচিপত্র'
+                : lang === 'ar'
+                ? 'فهرس السور والأجزاء والمصحف'
+                : 'Surah, Juz & Mushaf Index'}
             </h1>
             <p className="text-xs text-[var(--qm-ink-muted)] mt-1 tabular-nums">
-              114 Surahs · 30 Juz · 6,236 Ayahs · 604 Mushaf Pages
+              {lang === 'bn'
+                ? `${formatNumber(114, lang)}টি সূরা · ${formatNumber(30, lang)} পারা · ${formatNumber('6,236', lang)} আয়াত · ${formatNumber(604, lang)} মুসহাফ পৃষ্ঠা`
+                : lang === 'ar'
+                ? `${formatNumber(114, lang)} سورة · ${formatNumber(30, lang)} جزءًا · ${formatNumber('6,236', lang)} آية · ${formatNumber(604, lang)} صفحة`
+                : '114 Surahs · 30 Juz · 6,236 Ayahs · 604 Mushaf Pages'}
             </p>
           </div>
           <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg w-fit">
@@ -388,7 +404,11 @@ export const QuranView: React.FC = () => {
         {indexLoading && (
           <div className="py-16 flex flex-col items-center gap-2 text-sm text-[var(--qm-ink-muted)]">
             <Loader2 className="w-6 h-6 animate-spin text-[var(--qm-primary)]" />
-            Loading 114 Surahs & 30 Juz…
+            {lang === 'bn'
+              ? '১১৪টি সূরা ও ৩০ পারা লোড হচ্ছে…'
+              : lang === 'ar'
+              ? 'جارٍ تحميل ١١٤ سورة و٣٠ جزءًا…'
+              : 'Loading 114 Surahs & 30 Juz…'}
           </div>
         )}
 
@@ -399,13 +419,19 @@ export const QuranView: React.FC = () => {
                 type="text"
                 value={indexQuery}
                 onChange={(e) => setIndexQuery(e.target.value)}
-                placeholder="Filter by Surah number, English, বাংলা, or Arabic name…"
+                placeholder={
+                  lang === 'bn'
+                    ? 'সূরা নম্বর, বাংলা, ইংরেজি বা আরবি নাম দিয়ে খুঁজুন…'
+                    : lang === 'ar'
+                    ? 'ابحث برقم السورة أو اسمها العربي أو الإنجليزي…'
+                    : 'Filter by Surah number, English, বাংলা, or Arabic name…'
+                }
                 className="flex-1 rounded-xl border border-[var(--qm-border-strong)] bg-[var(--qm-surface)] px-4 py-2.5 text-sm text-[var(--qm-ink)] placeholder:text-[var(--qm-ink-muted)] outline-none focus:border-[var(--qm-primary)]"
               />
               <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg w-fit">
                 {(
                   [
-                    ['all', 'All'],
+                    ['all', tr.allLabel],
                     ['makkah', tr.makki],
                     ['madinah', tr.madani],
                   ] as const
@@ -442,13 +468,15 @@ export const QuranView: React.FC = () => {
                     <SurahNumberEmblem number={s.id} className="w-10 h-10" />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[var(--qm-ink)] truncate group-hover:text-[var(--qm-primary)] transition-colors">
-                        {s.nameSimple}
+                        {lang === 'bn' ? s.nameBengali : s.nameSimple}
                       </p>
                       <p className="text-xs text-[var(--qm-ink-muted)] truncate font-bengali">
-                        {s.nameBengali} · {s.nameEnglishMeaning}
+                        {lang === 'bn'
+                          ? `${s.nameSimple} · ${s.nameEnglishMeaning}`
+                          : `${s.nameBengali} · ${s.nameEnglishMeaning}`}
                       </p>
                       <p className="text-[11px] text-[var(--qm-ink-muted)] tabular-nums mt-0.5">
-                        {s.revelationPlace === 'makkah' ? tr.makki : tr.madani} · {s.versesCount} ayahs · p.{s.pages[0]}
+                        {s.revelationPlace === 'makkah' ? tr.makki : tr.madani} · {formatNumber(s.versesCount, lang)} {ayahWord} · {pageShort}{formatNumber(s.pages[0], lang)}
                       </p>
                     </div>
                   </div>
@@ -482,19 +510,23 @@ export const QuranView: React.FC = () => {
                 >
                   <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-[var(--qm-border)]">
                     <span className="font-display text-xl font-semibold text-[var(--qm-primary)] group-hover:text-[var(--qm-gold)] transition-colors">
-                      Juz {j.juzNumber}
+                      {tr.juz} {formatNumber(j.juzNumber, lang)}
                     </span>
                     <span className="text-xs text-[var(--qm-ink-muted)] tabular-nums">
-                      {j.versesCount} ayahs
+                      {formatNumber(j.versesCount, lang)} {ayahWord}
                     </span>
                   </div>
                   <p className="text-sm font-medium text-[var(--qm-ink)]">
-                    Starts at {firstMeta?.nameSimple || `Surah ${firstSurahId}`} ({firstSurahId}:{firstAyah})
+                    {lang === 'bn'
+                      ? `শুরু: ${firstMeta?.nameBengali || `${surahWord} ${formatNumber(firstSurahId, lang)}`} (${formatNumber(`${firstSurahId}:${firstAyah}`, lang)})`
+                      : lang === 'ar'
+                      ? `يبدأ من ${firstMeta?.nameArabic || `${surahWord} ${formatNumber(firstSurahId, lang)}`} (${formatNumber(`${firstSurahId}:${firstAyah}`, lang)})`
+                      : `Starts at ${firstMeta?.nameSimple || `Surah ${firstSurahId}`} (${firstSurahId}:${firstAyah})`}
                   </p>
                   <p className="text-xs text-[var(--qm-ink-muted)] mt-1 truncate">
-                    Surahs:{' '}
+                    {tr.surahs}:{' '}
                     {entries
-                      .map(([sid, range]) => `${sid}:${range}`)
+                      .map(([sid, range]) => formatNumber(`${sid}:${range}`, lang))
                       .join(' · ')}
                   </p>
                 </button>
@@ -507,10 +539,18 @@ export const QuranView: React.FC = () => {
           <div className="rounded-2xl qm-card p-6 space-y-5">
             <div>
               <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)]">
-                Jump to Madinah Mushaf Page (1–604)
+                {lang === 'bn'
+                  ? `মদিনা মুসহাফ পৃষ্ঠায় যান (${formatNumber(1, lang)}–${formatNumber(604, lang)})`
+                  : lang === 'ar'
+                  ? `الانتقال إلى صفحة مصحف المدينة (${formatNumber(1, lang)}–${formatNumber(604, lang)})`
+                  : 'Jump to Madinah Mushaf Page (1–604)'}
               </h2>
               <p className="text-xs text-[var(--qm-ink-muted)] mt-1">
-                Verified 604-page mapping via Quran.com API v4.
+                {lang === 'bn'
+                  ? 'Quran.com API v4 থেকে যাচাইকৃত ৬০৪-পৃষ্ঠার বিন্যাস।'
+                  : lang === 'ar'
+                  ? 'ترتيب معتمد من ٦٠٤ صفحات عبر Quran.com API v4.'
+                  : 'Verified 604-page mapping via Quran.com API v4.'}
               </p>
             </div>
             <form
@@ -533,7 +573,7 @@ export const QuranView: React.FC = () => {
                 type="submit"
                 className="px-4 py-2 rounded-lg bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-sm font-medium hover:bg-[var(--qm-primary-hover)] cursor-pointer"
               >
-                Open Page
+                {lang === 'bn' ? 'পৃষ্ঠা খুলুন' : lang === 'ar' ? 'فتح الصفحة' : 'Open Page'}
               </button>
             </form>
 
@@ -548,7 +588,7 @@ export const QuranView: React.FC = () => {
                   }}
                   className="px-3 py-1.5 rounded-lg border border-[var(--qm-border)] text-xs tabular-nums text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)] cursor-pointer"
                 >
-                  Page {p}
+                  {tr.pageLabel} {formatNumber(p, lang)}
                 </button>
               ))}
             </div>
@@ -598,21 +638,23 @@ export const QuranView: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)] whitespace-nowrap cursor-pointer"
             >
               <List className="w-4 h-4 text-[var(--qm-primary)]" />
-              <span className="hidden sm:inline">Index</span>
+              <span className="hidden sm:inline">{tr.indexLabel}</span>
             </button>
             <span className="h-4 w-px bg-[var(--qm-border)]" />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[var(--qm-ink)] truncate">
                 {settings.readerLayout === 'page'
-                  ? `Mushaf Page ${activePage}`
+                  ? `${lang === 'bn' ? 'মুসহাফ পৃষ্ঠা' : lang === 'ar' ? 'صفحة المصحف' : 'Mushaf Page'} ${formatNumber(activePage, lang)}`
                   : activeSurah
-                  ? `${activeSurah.id}. ${activeSurah.nameSimple}`
-                  : `Surah ${activeSurahId}`}
+                  ? `${formatNumber(activeSurah.id, lang)}. ${lang === 'bn' ? activeSurah.nameBengali : lang === 'ar' ? activeSurah.nameArabic : activeSurah.nameSimple}`
+                  : `${surahWord} ${formatNumber(activeSurahId, lang)}`}
               </p>
               <p className="text-[11px] text-[var(--qm-ink-muted)] truncate tabular-nums">
-                {ayahs[0] ? `Juz ${ayahs[0].juzNumber} · Page ${ayahs[0].pageNumber}` : ''}
+                {ayahs[0]
+                  ? `${tr.juz} ${formatNumber(ayahs[0].juzNumber, lang)} · ${tr.pageLabel} ${formatNumber(ayahs[0].pageNumber, lang)}`
+                  : ''}
                 {activeSurah && settings.readerLayout !== 'page'
-                  ? ` · ${activeSurah.versesCount} ayahs`
+                  ? ` · ${formatNumber(activeSurah.versesCount, lang)} ${ayahWord}`
                   : ''}
               </p>
             </div>
@@ -624,10 +666,10 @@ export const QuranView: React.FC = () => {
                 isPlayingThisSurah ? togglePlayPause() : playSurah(toolbarSurahId)
               }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--qm-primary-soft)] text-[var(--qm-primary)] text-xs font-medium hover:opacity-90 cursor-pointer"
-              title="Play full Surah"
+              title={tr.fullSurahRecitation}
             >
               {isPlayingThisSurah ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{isPlayingThisSurah ? 'Pause' : 'Play'}</span>
+              <span className="hidden sm:inline">{isPlayingThisSurah ? tr.pauseLabel : tr.playLabel}</span>
             </button>
 
             <button
@@ -639,14 +681,14 @@ export const QuranView: React.FC = () => {
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Display</span>
+              <span className="hidden sm:inline">{tr.displayLabel}</span>
             </button>
 
             <button
               onClick={toggleFullscreen}
               className="p-2 rounded-lg border border-[var(--qm-border)] text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)] cursor-pointer"
               aria-label="Toggle fullscreen reading"
-              title="Full-screen reading"
+              title={lang === 'bn' ? 'পূর্ণ স্ক্রিনে পড়ুন' : lang === 'ar' ? 'قراءة بملء الشاشة' : 'Full-screen reading'}
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
@@ -660,13 +702,15 @@ export const QuranView: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Layout Mode */}
               <div>
-                <p className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">Reading Mode</p>
+                <p className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">
+                  {lang === 'bn' ? 'পড়ার ধরন' : lang === 'ar' ? 'نمط القراءة' : 'Reading Mode'}
+                </p>
                 <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg">
                   {(
                     [
-                      ['verse', 'Verse-by-Verse'],
-                      ['mushaf', 'Continuous'],
-                      ['page', 'Page (1–604)'],
+                      ['verse', lang === 'bn' ? 'আয়াত-ভিত্তিক' : lang === 'ar' ? 'آية بآية' : 'Verse-by-Verse'],
+                      ['mushaf', lang === 'bn' ? 'ধারাবাহিক' : lang === 'ar' ? 'متصل' : 'Continuous'],
+                      ['page', lang === 'bn' ? 'পৃষ্ঠা (১–৬০৪)' : lang === 'ar' ? 'صفحة (١–٦٠٤)' : 'Page (1–604)'],
                     ] as Array<[ReaderLayoutMode, string]>
                   ).map(([val, lbl]) => (
                     <button
@@ -686,14 +730,16 @@ export const QuranView: React.FC = () => {
 
               {/* Language Display */}
               <div>
-                <p className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">Languages</p>
+                <p className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">
+                  {lang === 'bn' ? 'অনুবাদ ভাষা' : lang === 'ar' ? 'اللغات المعروضة' : 'Languages'}
+                </p>
                 <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg">
                   {(
                     [
-                      ['ar', 'AR'],
-                      ['ar-bn', 'AR+BN'],
-                      ['ar-en', 'AR+EN'],
-                      ['ar-bn-en', 'All 3'],
+                      ['ar', lang === 'bn' ? 'আরবি' : lang === 'ar' ? 'عربي' : 'AR'],
+                      ['ar-bn', lang === 'bn' ? 'আরবি+বাংলা' : lang === 'ar' ? 'عربي+بنغالي' : 'AR+BN'],
+                      ['ar-en', lang === 'bn' ? 'আরবি+ইংরেজি' : lang === 'ar' ? 'عربي+إنجليزي' : 'AR+EN'],
+                      ['ar-bn-en', lang === 'bn' ? 'সব ৩টি' : lang === 'ar' ? 'الكل' : 'All 3'],
                     ] as Array<[LanguageDisplayMode, string]>
                   ).map(([val, lbl]) => (
                     <button
@@ -715,13 +761,15 @@ export const QuranView: React.FC = () => {
             {/* Theme & Font Family */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <p className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">Reading Theme</p>
+                <p className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">
+                  {lang === 'bn' ? 'পড়ার থিম' : lang === 'ar' ? 'مظهر القراءة' : 'Reading Theme'}
+                </p>
                 <div className="flex items-center gap-2">
                   {(
                     [
-                      ['light', 'Light', Sun],
-                      ['sepia', 'Sepia', BookOpen],
-                      ['dark', 'Dark', Moon],
+                      ['light', lang === 'bn' ? 'আলো' : lang === 'ar' ? 'فاتح' : 'Light', Sun],
+                      ['sepia', lang === 'bn' ? 'সেপিয়া' : lang === 'ar' ? 'دافئ' : 'Sepia', BookOpen],
+                      ['dark', lang === 'bn' ? 'অন্ধকার' : lang === 'ar' ? 'داكن' : 'Dark', Moon],
                     ] as Array<[ReadingTheme, string, React.ComponentType<{ className?: string }>]>
                   ).map(([val, lbl, Icon]) => (
                     <button
@@ -741,7 +789,9 @@ export const QuranView: React.FC = () => {
               </div>
 
               <div>
-                <p className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">Arabic Script Font</p>
+                <p className="text-xs font-medium text-[var(--qm-ink-muted)] mb-2">
+                  {lang === 'bn' ? 'আরবি স্ক্রিপ্ট ফন্ট' : lang === 'ar' ? 'الخط العربي' : 'Arabic Script Font'}
+                </p>
                 <select
                   value={settings.arabicFont}
                   onChange={(e) => updateSettings({ arabicFont: e.target.value as ArabicFont })}
@@ -759,8 +809,10 @@ export const QuranView: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <div className="flex justify-between text-xs mb-1.5">
-                  <span className="text-[var(--qm-ink-muted)]">Arabic Size</span>
-                  <span className="tabular-nums font-medium">{settings.arabicFontSize}px</span>
+                  <span className="text-[var(--qm-ink-muted)]">
+                    {lang === 'bn' ? 'আরবি ফন্টের আকার' : lang === 'ar' ? 'حجم الخط العربي' : 'Arabic Size'}
+                  </span>
+                  <span className="tabular-nums font-medium">{formatNumber(settings.arabicFontSize, lang)}px</span>
                 </div>
                 <input
                   type="range"
@@ -773,8 +825,10 @@ export const QuranView: React.FC = () => {
               </div>
               <div>
                 <div className="flex justify-between text-xs mb-1.5">
-                  <span className="text-[var(--qm-ink-muted)]">Bengali Size</span>
-                  <span className="tabular-nums font-medium">{settings.bengaliFontSize}px</span>
+                  <span className="text-[var(--qm-ink-muted)]">
+                    {lang === 'bn' ? 'বাংলা ফন্টের আকার' : lang === 'ar' ? 'حجم الخط البنغالي' : 'Bengali Size'}
+                  </span>
+                  <span className="tabular-nums font-medium">{formatNumber(settings.bengaliFontSize, lang)}px</span>
                 </div>
                 <input
                   type="range"
@@ -787,8 +841,10 @@ export const QuranView: React.FC = () => {
               </div>
               <div>
                 <div className="flex justify-between text-xs mb-1.5">
-                  <span className="text-[var(--qm-ink-muted)]">English Size</span>
-                  <span className="tabular-nums font-medium">{settings.englishFontSize}px</span>
+                  <span className="text-[var(--qm-ink-muted)]">
+                    {lang === 'bn' ? 'ইংরেজি ফন্টের আকার' : lang === 'ar' ? 'حجم الخط الإنجليزي' : 'English Size'}
+                  </span>
+                  <span className="tabular-nums font-medium">{formatNumber(settings.englishFontSize, lang)}px</span>
                 </div>
                 <input
                   type="range"
@@ -804,7 +860,9 @@ export const QuranView: React.FC = () => {
             {/* Translation Sources & Toggles */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[var(--qm-border)]">
               <div>
-                <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">Bengali Translation</label>
+                <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">
+                  {lang === 'bn' ? 'বাংলা অনুবাদ' : lang === 'ar' ? 'الترجمة البنغالية' : 'Bengali Translation'}
+                </label>
                 <select
                   value={settings.bnEditionId}
                   onChange={(e) => updateSettings({ bnEditionId: e.target.value })}
@@ -818,7 +876,9 @@ export const QuranView: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">English Translation</label>
+                <label className="text-xs text-[var(--qm-ink-muted)] block mb-1">
+                  {lang === 'bn' ? 'ইংরেজি অনুবাদ' : lang === 'ar' ? 'الترجمة الإنجليزية' : 'English Translation'}
+                </label>
                 <select
                   value={settings.enEditionId}
                   onChange={(e) => updateSettings({ enEditionId: e.target.value })}
@@ -841,7 +901,7 @@ export const QuranView: React.FC = () => {
                   onChange={(e) => updateSettings({ showTransliteration: e.target.checked })}
                   className="accent-[var(--qm-primary)] w-4 h-4"
                 />
-                <span>Show Pronunciation Guide</span>
+                <span>{lang === 'bn' ? 'বাংলা উচ্চারণ দেখান' : lang === 'ar' ? 'إظهار النطق' : 'Show Pronunciation Guide'}</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
@@ -850,7 +910,7 @@ export const QuranView: React.FC = () => {
                   onChange={(e) => updateSettings({ showInlineWordByWord: e.target.checked })}
                   className="accent-[var(--qm-primary)] w-4 h-4"
                 />
-                <span>Inline Word-by-Word</span>
+                <span>{lang === 'bn' ? 'শব্দে শব্দে অর্থ' : lang === 'ar' ? 'معاني كلمة بكلمة' : 'Inline Word-by-Word'}</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
@@ -859,7 +919,7 @@ export const QuranView: React.FC = () => {
                   onChange={(e) => updateSettings({ wakeLockEnabled: e.target.checked })}
                   className="accent-[var(--qm-primary)] w-4 h-4"
                 />
-                <span>Keep Screen Awake</span>
+                <span>{lang === 'bn' ? 'স্ক্রিন চালু রাখুন' : lang === 'ar' ? 'إبقاء الشاشة مضاءة' : 'Keep Screen Awake'}</span>
               </label>
             </div>
           </div>
@@ -873,10 +933,10 @@ export const QuranView: React.FC = () => {
             nameSimple={activeSurah.nameSimple}
             nameMeaning={activeSurah.nameEnglishMeaning}
             nameBengali={activeSurah.nameBengali}
-            metaLine={`${activeSurah.revelationPlace === 'makkah' ? tr.makki : tr.madani} · ${activeSurah.versesCount} Ayahs · Pages ${activeSurah.pages[0]}–${activeSurah.pages[1]}`}
+            metaLine={`${activeSurah.revelationPlace === 'makkah' ? tr.makki : tr.madani} · ${formatNumber(activeSurah.versesCount, lang)} ${ayahWord} · ${tr.pages} ${formatNumber(activeSurah.pages[0], lang)}–${formatNumber(activeSurah.pages[1], lang)}`}
             attribution={
               showBn || showEn
-                ? `${showBn ? `BN: ${bnEdition?.name}` : ''}${showBn && showEn ? ' · ' : ''}${showEn ? `EN: ${enEdition?.name}` : ''}`
+                ? `${showBn ? `${lang === 'bn' ? 'বাংলা' : 'BN'}: ${lang === 'bn' ? bnEdition?.nameBn : bnEdition?.name}` : ''}${showBn && showEn ? ' · ' : ''}${showEn ? `${lang === 'bn' ? 'ইংরেজি' : 'EN'}: ${enEdition?.name}` : ''}`
                 : undefined
             }
             arabicFontClass={arabicFontClass}
@@ -887,7 +947,11 @@ export const QuranView: React.FC = () => {
         {loading && (
           <div className="py-16 flex flex-col items-center gap-3 text-sm text-[var(--qm-ink-muted)]">
             <Loader2 className="w-6 h-6 animate-spin text-[var(--qm-primary)]" />
-            Loading verified Arabic text & translations…
+            {lang === 'bn'
+              ? 'যাচাইকৃত আরবি পাঠ ও অনুবাদ লোড হচ্ছে…'
+              : lang === 'ar'
+              ? 'جارٍ تحميل النص القرآني والترجمات المعتمدة…'
+              : 'Loading verified Arabic text & translations…'}
           </div>
         )}
 
@@ -895,7 +959,11 @@ export const QuranView: React.FC = () => {
           <div className="rounded-xl qm-card p-6 text-center space-y-2">
             <p className="text-sm font-medium text-[var(--qm-ink)]">{error}</p>
             <p className="text-xs text-[var(--qm-ink-muted)]">
-              Connect to the internet once to cache this Surah for offline reading.
+              {lang === 'bn'
+                ? 'অফলাইনে পড়ার জন্য একবার ইন্টারনেটে যুক্ত হয়ে সূরাটি সংরক্ষণ করুন।'
+                : lang === 'ar'
+                ? 'اتصل بالإنترنت مرة واحدة لحفظ السورة للقراءة دون اتصال.'
+                : 'Connect to the internet once to cache this Surah for offline reading.'}
             </p>
           </div>
         )}
@@ -936,12 +1004,15 @@ export const QuranView: React.FC = () => {
               <div className="relative z-10 space-y-6">
               {settings.readerLayout === 'page' && (
                 <div className="flex items-center justify-between text-xs text-[var(--qm-ink-muted)] pb-3 border-b border-[var(--qm-gold-line)]/60 tabular-nums">
-                  <span>Juz {ayahs[0]?.juzNumber || 1}</span>
+                  <span>{tr.juz} {formatNumber(ayahs[0]?.juzNumber || 1, lang)}</span>
                   <span className="font-semibold text-[var(--qm-ink)]">
-                    Page {activePage} / {TOTAL_MUSHAF_PAGES}
+                    {tr.pageLabel} {formatNumber(activePage, lang)} / {formatNumber(TOTAL_MUSHAF_PAGES, lang)}
                   </span>
                   <span>
-                    {surahs.find((s) => s.id === ayahs[0]?.surahId)?.nameSimple || ''}
+                    {(() => {
+                      const sm = surahs.find((s) => s.id === ayahs[0]?.surahId);
+                      return sm ? (lang === 'bn' ? sm.nameBengali : lang === 'ar' ? sm.nameArabic : sm.nameSimple) : '';
+                    })()}
                   </span>
                 </div>
               )}
@@ -1054,7 +1125,11 @@ export const QuranView: React.FC = () => {
                             ? 'البسملة · افتتاحية'
                             : 'বিসমিল্লাহ · আল্লাহর নামে শুরু';
                         }
-                        return `Selected Ayah ${sel.verseKeyLabel} · Juz ${mushafSelectedAyah.juzNumber}`;
+                        return lang === 'bn'
+                          ? `নির্বাচিত আয়াত ${formatNumber(sel.verseKeyLabel, lang)} · ${tr.juz} ${formatNumber(mushafSelectedAyah.juzNumber, lang)}`
+                          : lang === 'ar'
+                          ? `الآية المختارة ${formatNumber(sel.verseKeyLabel, lang)} · ${tr.juz} ${formatNumber(mushafSelectedAyah.juzNumber, lang)}`
+                          : `Selected Ayah ${sel.verseKeyLabel} · Juz ${mushafSelectedAyah.juzNumber}`;
                       })()}
                     </p>
                     <button
@@ -1092,19 +1167,19 @@ export const QuranView: React.FC = () => {
                       onClick={() => playAyah(mushafSelectedAyah.surahId, mushafSelectedAyah.ayahNumber)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--qm-primary-soft)] text-[var(--qm-primary)] text-xs font-medium cursor-pointer"
                     >
-                      <Volume2 className="w-3.5 h-3.5" /> Play
+                      <Volume2 className="w-3.5 h-3.5" /> {tr.playLabel}
                     </button>
                     <button
                       onClick={() => toggleBookmark(mushafSelectedAyah)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--qm-border)] text-xs cursor-pointer"
                     >
-                      <Bookmark className="w-3.5 h-3.5" /> Bookmark
+                      <Bookmark className="w-3.5 h-3.5" /> {tr.bookmarkLabel}
                     </button>
                     <button
                       onClick={() => openLearn('tafsir', mushafSelectedAyah.surahId, mushafSelectedAyah.ayahNumber)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--qm-border)] text-xs cursor-pointer"
                     >
-                      <ScrollText className="w-3.5 h-3.5" /> Tafsir
+                      <ScrollText className="w-3.5 h-3.5" /> {tr.tafsir}
                     </button>
                   </div>
                 </div>
@@ -1181,22 +1256,26 @@ export const QuranView: React.FC = () => {
                           />
                           <div className="text-[11px] text-[var(--qm-ink-muted)] tabular-nums truncate">
                             <span className="font-semibold text-[var(--qm-ink)]">
-                              {dispInfo.verseKeyLabel}
+                              {formatNumber(dispInfo.verseKeyLabel, lang)}
                             </span>
                             {dispInfo.isCombined67 && (
                               <span className="ml-1.5 font-bengali text-[var(--qm-gold)]">
-                                (আয়াত ৬ ও ৭ একত্রে)
+                                {lang === 'bn'
+                                  ? '(আয়াত ৬ ও ৭ একত্রে)'
+                                  : lang === 'ar'
+                                  ? '(الآيتان ٦ و٧ معًا)'
+                                  : '(Ayahs 6 & 7 combined)'}
                               </span>
                             )}
                             <span aria-hidden="true" className="mx-1.5">·</span>
-                            <span>Juz {ayah.juzNumber}</span>
+                            <span>{tr.juz} {formatNumber(ayah.juzNumber, lang)}</span>
                             <span aria-hidden="true" className="mx-1.5">·</span>
-                            <span>Ruku {ayah.rukuNumber}</span>
+                            <span>{rukuWord} {formatNumber(ayah.rukuNumber, lang)}</span>
                             <span aria-hidden="true" className="mx-1.5">·</span>
-                            <span>p.{ayah.pageNumber}</span>
+                            <span>{pageShort}{formatNumber(ayah.pageNumber, lang)}</span>
                             {ayah.sajdahNumber && (
                               <span className="ml-2 font-semibold text-[var(--qm-gold)]">
-                                · Sajdah Tilawah
+                                · {lang === 'bn' ? 'সিজদাহ তিলাওয়াত' : lang === 'ar' ? 'سجدة تلاوة' : 'Sajdah Tilawah'}
                               </span>
                             )}
                           </div>
@@ -1265,32 +1344,36 @@ export const QuranView: React.FC = () => {
                             className="w-full px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-[var(--qm-surface-alt)] text-[var(--qm-ink)] cursor-pointer"
                           >
                             <Repeat className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
-                            Repeat Ayah ({audio.repeatAyah === 'off' ? '3×' : audio.repeatAyah === '3x' ? 'Loop' : 'Off'})
+                            {lang === 'bn'
+                              ? `আয়াত পুনরাবৃত্তি (${audio.repeatAyah === 'off' ? '৩×' : audio.repeatAyah === '3x' ? 'লুপ' : 'বন্ধ'})`
+                              : lang === 'ar'
+                              ? `تكرار الآية (${audio.repeatAyah === 'off' ? '٣×' : audio.repeatAyah === '3x' ? 'متواصل' : 'إيقاف'})`
+                              : `Repeat Ayah (${audio.repeatAyah === 'off' ? '3×' : audio.repeatAyah === '3x' ? 'Loop' : 'Off'})`}
                           </button>
 
                           <button
                             onClick={() => {
-                              copyText(displayArabic, 'Arabic text');
+                              copyText(displayArabic, lang === 'bn' ? 'আরবি পাঠ' : 'Arabic text');
                               setOpenMenuVerseKey(null);
                             }}
                             className="w-full px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-[var(--qm-surface-alt)] text-[var(--qm-ink)] cursor-pointer"
                           >
                             <Copy className="w-3.5 h-3.5 text-[var(--qm-ink-muted)]" />
-                            Copy Arabic
+                            {lang === 'bn' ? 'আরবি কপি করুন' : lang === 'ar' ? 'نسخ النص العربي' : 'Copy Arabic'}
                           </button>
 
                           <button
                             onClick={() => {
                               copyText(
                                 [ayah.translationBn, ayah.translationEn].filter(Boolean).join('\n\n'),
-                                'translation'
+                                lang === 'bn' ? 'অনুবাদ' : 'translation'
                               );
                               setOpenMenuVerseKey(null);
                             }}
                             className="w-full px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-[var(--qm-surface-alt)] text-[var(--qm-ink)] cursor-pointer"
                           >
                             <Copy className="w-3.5 h-3.5 text-[var(--qm-ink-muted)]" />
-                            Copy Translation
+                            {lang === 'bn' ? 'অনুবাদ কপি করুন' : lang === 'ar' ? 'نسخ الترجمة' : 'Copy Translation'}
                           </button>
 
                           <button
@@ -1301,7 +1384,7 @@ export const QuranView: React.FC = () => {
                             className="w-full px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-[var(--qm-surface-alt)] text-[var(--qm-ink)] cursor-pointer"
                           >
                             <Share2 className="w-3.5 h-3.5 text-[var(--qm-ink-muted)]" />
-                            Share Ayah
+                            {lang === 'bn' ? 'আয়াত শেয়ার করুন' : lang === 'ar' ? 'مشاركة الآية' : 'Share Ayah'}
                           </button>
 
                           <button
@@ -1312,7 +1395,7 @@ export const QuranView: React.FC = () => {
                             className="w-full px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-[var(--qm-surface-alt)] text-[var(--qm-ink)] cursor-pointer"
                           >
                             <ScrollText className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
-                            View Tafsir
+                            {lang === 'bn' ? 'তাফসীর দেখুন' : lang === 'ar' ? 'عرض التفسير' : 'View Tafsir'}
                           </button>
 
                           <button
@@ -1323,7 +1406,7 @@ export const QuranView: React.FC = () => {
                             className="w-full px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-[var(--qm-surface-alt)] text-[var(--qm-ink)] cursor-pointer"
                           >
                             <GraduationCap className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
-                            Word-by-Word Meaning
+                            {lang === 'bn' ? 'শব্দে শব্দে অর্থ' : lang === 'ar' ? 'معاني الكلمات' : 'Word-by-Word Meaning'}
                           </button>
 
                           <button
@@ -1335,12 +1418,17 @@ export const QuranView: React.FC = () => {
                             className="w-full px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-[var(--qm-surface-alt)] text-[var(--qm-ink)] cursor-pointer"
                           >
                             <StickyNote className="w-3.5 h-3.5 text-[var(--qm-gold)]" />
-                            {note ? 'Edit Personal Note' : 'Add Personal Note'}
+                            {lang === 'bn'
+                              ? note ? 'ব্যক্তিগত নোট সম্পাদনা' : 'ব্যক্তিগত নোট যোগ করুন'
+                              : lang === 'ar'
+                              ? note ? 'تعديل الملاحظة' : 'إضافة ملاحظة'
+                              : note ? 'Edit Personal Note' : 'Add Personal Note'}
                           </button>
 
                           <div className="mt-1 pt-1.5 border-t border-[var(--qm-border)] px-3 py-1.5">
                             <p className="text-[11px] text-[var(--qm-ink-muted)] mb-1.5 flex items-center gap-1.5">
-                              <Highlighter className="w-3 h-3" /> Highlight
+                              <Highlighter className="w-3 h-3" />{' '}
+                              {lang === 'bn' ? 'হাইলাইট' : lang === 'ar' ? 'تمييز' : 'Highlight'}
                             </p>
                             <div className="flex items-center gap-2">
                               {(['emerald', 'gold', 'teal'] as HighlightColor[]).map((c) => (
@@ -1365,7 +1453,7 @@ export const QuranView: React.FC = () => {
                                   }}
                                   className="text-[11px] text-[var(--qm-ink-muted)] hover:underline ml-auto cursor-pointer"
                                 >
-                                  Clear
+                                  {lang === 'bn' ? 'মুছুন' : lang === 'ar' ? 'مسح' : 'Clear'}
                                 </button>
                               )}
                             </div>
@@ -1374,13 +1462,13 @@ export const QuranView: React.FC = () => {
                           {bm && (
                             <div className="mt-1 pt-1.5 border-t border-[var(--qm-border)] px-3 py-1.5">
                               <label className="text-[11px] text-[var(--qm-ink-muted)] block mb-1">
-                                Bookmark Folder
+                                {lang === 'bn' ? 'বুকমার্ক ফোল্ডার' : lang === 'ar' ? 'مجلد المرجعية' : 'Bookmark Folder'}
                               </label>
                               <select
                                 value={bm.folderId}
                                 onChange={(e) => {
                                   moveBookmarkFolder(ayah.verseKey, e.target.value);
-                                  showToast('Moved bookmark');
+                                  showToast(lang === 'bn' ? 'বুকমার্ক সরানো হয়েছে' : 'Moved bookmark');
                                 }}
                                 className="w-full rounded border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2 py-1 text-[11px]"
                               >
@@ -1505,7 +1593,9 @@ export const QuranView: React.FC = () => {
                   {note && (
                     <div className="mt-4 pt-3 border-t border-[var(--qm-border)] flex items-start justify-between gap-3">
                       <p className="text-xs text-[var(--qm-ink)] leading-relaxed">
-                        <span className="font-semibold text-[var(--qm-gold)] mr-1.5">Note:</span>
+                        <span className="font-semibold text-[var(--qm-gold)] mr-1.5">
+                          {lang === 'bn' ? 'নোট:' : lang === 'ar' ? 'ملاحظة:' : 'Note:'}
+                        </span>
                         {note.content}
                       </p>
                       <button
@@ -1516,7 +1606,7 @@ export const QuranView: React.FC = () => {
                         }}
                         className="text-[11px] text-[var(--qm-primary)] hover:underline shrink-0 cursor-pointer"
                       >
-                        Edit
+                        {lang === 'bn' ? 'সম্পাদনা' : lang === 'ar' ? 'تعديل' : 'Edit'}
                       </button>
                     </div>
                   )}
@@ -1541,7 +1631,8 @@ export const QuranView: React.FC = () => {
                     }}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl qm-card text-sm font-medium disabled:opacity-40 cursor-pointer"
                   >
-                    <ChevronLeft className="w-4 h-4" /> Previous Page
+                    <ChevronLeft className="w-4 h-4" />{' '}
+                    {lang === 'bn' ? 'পূর্ববর্তী পৃষ্ঠা' : lang === 'ar' ? 'الصفحة السابقة' : 'Previous Page'}
                   </button>
                   <button
                     disabled={activePage >= TOTAL_MUSHAF_PAGES}
@@ -1551,7 +1642,8 @@ export const QuranView: React.FC = () => {
                     }}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-sm font-medium disabled:opacity-40 cursor-pointer"
                   >
-                    Next Page <ChevronRight className="w-4 h-4" />
+                    {lang === 'bn' ? 'পরবর্তী পৃষ্ঠা' : lang === 'ar' ? 'الصفحة التالية' : 'Next Page'}{' '}
+                    <ChevronRight className="w-4 h-4" />
                   </button>
                 </>
               ) : (
@@ -1567,7 +1659,11 @@ export const QuranView: React.FC = () => {
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span className="truncate max-w-[140px]">
-                      {surahs.find((s) => s.id === activeSurahId - 1)?.nameSimple || 'Previous'}
+                      {(() => {
+                        const prev = surahs.find((s) => s.id === activeSurahId - 1);
+                        if (!prev) return lang === 'bn' ? 'পূর্ববর্তী' : lang === 'ar' ? 'السابق' : 'Previous';
+                        return lang === 'bn' ? prev.nameBengali : lang === 'ar' ? prev.nameArabic : prev.nameSimple;
+                      })()}
                     </span>
                   </button>
                   <button
@@ -1580,7 +1676,11 @@ export const QuranView: React.FC = () => {
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-sm font-medium disabled:opacity-40 cursor-pointer"
                   >
                     <span className="truncate max-w-[140px]">
-                      {surahs.find((s) => s.id === activeSurahId + 1)?.nameSimple || 'Next'}
+                      {(() => {
+                        const next = surahs.find((s) => s.id === activeSurahId + 1);
+                        if (!next) return lang === 'bn' ? 'পরবর্তী' : lang === 'ar' ? 'التالي' : 'Next';
+                        return lang === 'bn' ? next.nameBengali : lang === 'ar' ? next.nameArabic : next.nameSimple;
+                      })()}
                     </span>
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -1602,7 +1702,7 @@ export const QuranView: React.FC = () => {
           <div className="w-full max-w-md rounded-2xl qm-card p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-base text-[var(--qm-ink)]">
-                Personal Note · {getDisplayAyahInfo(noteModalAyah.surahId, noteModalAyah.ayahNumber).verseKeyLabel}
+                {lang === 'bn' ? 'ব্যক্তিগত নোট' : lang === 'ar' ? 'ملاحظة شخصية' : 'Personal Note'} · {formatNumber(getDisplayAyahInfo(noteModalAyah.surahId, noteModalAyah.ayahNumber).verseKeyLabel, lang)}
               </h3>
               <button
                 onClick={() => setNoteModalAyah(null)}
@@ -1615,7 +1715,13 @@ export const QuranView: React.FC = () => {
               rows={5}
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
-              placeholder="Write your reflection, study reminder, or lesson from this Ayah…"
+              placeholder={
+                lang === 'bn'
+                  ? 'এই আয়াত থেকে আপনার উপলব্ধি বা শিক্ষা লিখুন…'
+                  : lang === 'ar'
+                  ? 'اكتب تأملك أو درسك من هذه الآية…'
+                  : 'Write your reflection, study reminder, or lesson from this Ayah…'
+              }
               className="w-full rounded-xl border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] p-3 text-sm text-[var(--qm-ink)] outline-none focus:border-[var(--qm-primary)]"
             />
             <div className="flex justify-end gap-2">
@@ -1623,7 +1729,7 @@ export const QuranView: React.FC = () => {
                 onClick={() => setNoteModalAyah(null)}
                 className="px-4 py-2 rounded-lg border border-[var(--qm-border)] text-xs font-medium cursor-pointer"
               >
-                Cancel
+                {lang === 'bn' ? 'বাতিল' : lang === 'ar' ? 'إلغاء' : 'Cancel'}
               </button>
               <button
                 onClick={() => {
@@ -1632,7 +1738,7 @@ export const QuranView: React.FC = () => {
                 }}
                 className="px-4 py-2 rounded-lg bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-xs font-medium cursor-pointer"
               >
-                Save Note
+                {lang === 'bn' ? 'নোট সংরক্ষণ' : lang === 'ar' ? 'حفظ الملاحظة' : 'Save Note'}
               </button>
             </div>
           </div>
