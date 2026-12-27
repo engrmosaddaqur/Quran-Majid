@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bell,
+  BookOpen,
   CheckCircle2,
   Database,
   Download,
@@ -10,16 +12,24 @@ import {
   Sun,
   Trash2,
   Upload,
-  BookOpen,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BN_TRANSLATIONS, EN_TRANSLATIONS, RECITERS, formatNumber } from '../lib/catalog';
 import { t } from '../lib/i18n';
 import { offlineDB } from '../lib/db';
 import {
+  clearAllCachedAudio,
+  estimateCachedAudioMB,
   fetchSurahAyahs,
+  getCachedAudioUrls,
   runIntegrityVerification,
 } from '../lib/quranApi';
+import {
+  fireNotification,
+  getNotificationPermission,
+  requestNotificationPermission,
+  type AlertPermissionState,
+} from '../lib/prayerAlerts';
 import { localStore } from '../lib/storage';
 import type {
   ArabicFont,
@@ -46,6 +56,9 @@ export const SettingsView: React.FC = () => {
   const tr = t(lang);
   const [storageMB, setStorageMB] = useState(0);
   const [cachedCount, setCachedCount] = useState(0);
+  const [audioMB, setAudioMB] = useState(0);
+  const [audioCount, setAudioCount] = useState(0);
+  const [notifPerm, setNotifPerm] = useState<AlertPermissionState>(() => getNotificationPermission());
   const [batchDownloading, setBatchDownloading] = useState(false);
   const [batchProgress, setBatchProgress] = useState('');
   const [integrity, setIntegrity] = useState<IntegrityReport | null>(null);
@@ -55,12 +68,16 @@ export const SettingsView: React.FC = () => {
   const translitInputRef = useRef<HTMLInputElement | null>(null);
 
   const refreshStorageStats = async () => {
-    const [mb, keys] = await Promise.all([
+    const [mb, keys, aMB, aUrls] = await Promise.all([
       offlineDB.estimateStorageMB(),
       offlineDB.getCachedSurahKeys(),
+      estimateCachedAudioMB(),
+      getCachedAudioUrls(),
     ]);
     setStorageMB(mb);
     setCachedCount(keys.length);
+    setAudioMB(aMB);
+    setAudioCount(aUrls.length);
   };
 
   useEffect(() => {
@@ -74,7 +91,13 @@ export const SettingsView: React.FC = () => {
     let failed = 0;
     try {
       for (let s = fromSurah; s <= toSurah; s++) {
-        setBatchProgress(`Caching ${label}: ${done + 1} / ${total} (Surah ${s})…`);
+        setBatchProgress(
+          lang === 'bn'
+            ? `${label} সংরক্ষণ হচ্ছে: ${formatNumber(done + 1, 'bn')} / ${formatNumber(total, 'bn')} (সূরা ${formatNumber(s, 'bn')})…`
+            : lang === 'ar'
+            ? `جارٍ حفظ ${label}: ${formatNumber(done + 1, 'ar')} / ${formatNumber(total, 'ar')} (سورة ${formatNumber(s, 'ar')})…`
+            : `Caching ${label}: ${done + 1} / ${total} (Surah ${s})…`
+        );
         try {
           await fetchSurahAyahs(s, settings.bnEditionId, settings.enEditionId);
         } catch {
@@ -84,9 +107,19 @@ export const SettingsView: React.FC = () => {
       }
       await refreshStorageStats();
       if (failed === 0) {
-        showToast(`Cached ${label} for offline reading!`);
+        showToast(
+          lang === 'bn'
+            ? `${label} অফলাইনের জন্য সংরক্ষিত হয়েছে!`
+            : lang === 'ar'
+            ? `تم حفظ ${label} للقراءة دون اتصال!`
+            : `Cached ${label} for offline reading!`
+        );
       } else {
-        showToast(`Cached ${total - failed}/${total} Surahs (${failed} failed — retry when online).`);
+        showToast(
+          lang === 'bn'
+            ? `${formatNumber(total - failed, 'bn')}/${formatNumber(total, 'bn')}টি সূরা সংরক্ষিত (${formatNumber(failed, 'bn')}টি ব্যর্থ — অনলাইনে পুনরায় চেষ্টা করুন)।`
+            : `Cached ${total - failed}/${total} Surahs (${failed} failed — retry when online).`
+        );
       }
     } finally {
       setBatchDownloading(false);
@@ -112,7 +145,7 @@ export const SettingsView: React.FC = () => {
     a.download = `quran-majid-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Backup exported as JSON');
+    showToast(lang === 'bn' ? 'ব্যাকআপ JSON ফাইল হিসেবে সংরক্ষিত হয়েছে' : lang === 'ar' ? 'تم تصدير النسخة الاحتياطية' : 'Backup exported as JSON');
   };
 
   const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -122,9 +155,9 @@ export const SettingsView: React.FC = () => {
     const ok = localStore.importBackup(text);
     if (ok) {
       replaceAllUserData();
-      showToast('Backup restored successfully');
+      showToast(lang === 'bn' ? 'ব্যাকআপ সফলভাবে পুনরুদ্ধার করা হয়েছে' : lang === 'ar' ? 'تم استعادة النسخة الاحتياطية' : 'Backup restored successfully');
     } else {
-      showToast('Invalid backup JSON file');
+      showToast(lang === 'bn' ? 'অকার্যকর ব্যাকআপ JSON ফাইল' : lang === 'ar' ? 'ملف نسخة احتياطية غير صالح' : 'Invalid backup JSON file');
     }
     e.target.value = '';
   };
@@ -317,33 +350,136 @@ export const SettingsView: React.FC = () => {
                   : 'Screen wake lock while reading'}
               </span>
             </label>
-            <div className="inline-flex items-center gap-2 text-xs">
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.remindersEnabled}
-                  onChange={(e) => updateSettings({ remindersEnabled: e.target.checked })}
-                  className="accent-[var(--qm-primary)] w-4 h-4"
-                />
-                <span>
-                  {lang === 'bn' ? 'দৈনিক রিমাইন্ডার' : lang === 'ar' ? 'تذكير يومي' : 'Daily reminder'}
-                </span>
-              </label>
-              {settings.remindersEnabled && (
-                <>
-                  <input
-                    type="time"
-                    value={settings.reminderTime}
-                    onChange={(e) => updateSettings({ reminderTime: e.target.value })}
-                    className="rounded border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2 py-0.5 text-xs tabular-nums"
-                    aria-label="Daily reminder time"
-                  />
-                  <span className="text-[11px] text-[var(--qm-ink-muted)]">
-                    {lang === 'bn' ? '(সংরক্ষিত পছন্দ)' : '(saved preference)'}
-                  </span>
-                </>
-              )}
-            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Prayer, Sehri/Iftar & Daily Reading Alerts */}
+      <section className="rounded-2xl qm-card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--qm-ink)] inline-flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[var(--qm-primary)]" />
+              {lang === 'bn'
+                ? 'নামাজ, সাহরি-ইফতার ও পাঠের নোটিফিকেশন'
+                : lang === 'ar'
+                ? 'تنبيهات الصلاة والسحور والإفطار والقراءة'
+                : 'Prayer, Sehri/Iftar & Reading Alerts'}
+            </h2>
+            <p className="text-xs text-[var(--qm-ink-muted)] mt-0.5">
+              {notifPerm === 'granted'
+                ? lang === 'bn'
+                  ? 'ব্রাউজার নোটিফিকেশন অনুমতি: চালু'
+                  : lang === 'ar'
+                  ? 'حالة الإشعارات: مفعلة'
+                  : 'Notification permission: Granted'
+                : notifPerm === 'denied'
+                ? lang === 'bn'
+                  ? 'অনুমতি বন্ধ আছে — ব্রাউজার সেটিংস থেকে চালু করুন।'
+                  : lang === 'ar'
+                  ? 'الإشعارات محظورة — يرجى السماح بها من إعدادات المتصفح.'
+                  : 'Permission blocked — enable notifications in browser settings.'
+                : notifPerm === 'unsupported'
+                ? lang === 'bn'
+                  ? 'এই ব্রাউজারে নোটিফিকেশন সমর্থিত নয়।'
+                  : 'Browser notifications are not supported here.'
+                : lang === 'bn'
+                ? 'অ্যালার্ট চালু করতে অনুমতি প্রদান করুন।'
+                : 'Grant permission to receive local alerts while the app is open.'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {notifPerm !== 'granted' && notifPerm !== 'unsupported' && (
+              <button
+                onClick={async () => {
+                  const res = await requestNotificationPermission();
+                  setNotifPerm(res);
+                  showToast(
+                    res === 'granted'
+                      ? lang === 'bn'
+                        ? 'নোটিফিকেশন অনুমতি চালু হয়েছে'
+                        : 'Notifications enabled'
+                      : lang === 'bn'
+                      ? 'নোটিফিকেশন অনুমতি পাওয়া যায়নি'
+                      : 'Notification permission not granted'
+                  );
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-xs font-medium cursor-pointer"
+              >
+                {lang === 'bn' ? 'অনুমতি দিন' : lang === 'ar' ? 'السماح بالإشعارات' : 'Enable Alerts'}
+              </button>
+            )}
+            {notifPerm === 'granted' && (
+              <button
+                onClick={() => {
+                  const ok = fireNotification(
+                    lang === 'bn' ? 'কুরআন মাজীদ — টেস্ট অ্যালার্ট' : 'QURAN MAJID — Test Alert',
+                    lang === 'bn'
+                      ? 'নামাজ, সাহরি ও ইফতারের নোটিফিকেশন সঠিকভাবে কাজ করছে।'
+                      : 'Prayer, Sehri/Iftar & reading alerts are working properly.'
+                  );
+                  if (ok) showToast(lang === 'bn' ? 'টেস্ট নোটিফিকেশন পাঠানো হয়েছে' : 'Test notification sent');
+                }}
+                className="px-3 py-1.5 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium hover:bg-[var(--qm-surface-alt)] cursor-pointer"
+              >
+                {lang === 'bn' ? 'টেস্ট অ্যালার্ট' : lang === 'ar' ? 'اختبار التنبيه' : 'Send Test Alert'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-[var(--qm-border)]">
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.prayerAlertsEnabled}
+              onChange={(e) => updateSettings({ prayerAlertsEnabled: e.target.checked })}
+              className="accent-[var(--qm-primary)] w-4 h-4"
+            />
+            <span>
+              {lang === 'bn'
+                ? '৫ ওয়াক্ত নামাজের অ্যালার্ট'
+                : lang === 'ar'
+                ? 'تنبيهات الصلوات الخمس'
+                : '5 Daily Prayer Alerts'}
+            </span>
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.sehriIftarAlertsEnabled}
+              onChange={(e) => updateSettings({ sehriIftarAlertsEnabled: e.target.checked })}
+              className="accent-[var(--qm-primary)] w-4 h-4"
+            />
+            <span>
+              {lang === 'bn'
+                ? 'সাহরি (১০মি. আগে) ও ইফতার'
+                : lang === 'ar'
+                ? 'تنبيه السحور والإفطار'
+                : 'Sehri (-10m) & Iftar Alerts'}
+            </span>
+          </label>
+          <div className="inline-flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.remindersEnabled}
+                onChange={(e) => updateSettings({ remindersEnabled: e.target.checked })}
+                className="accent-[var(--qm-primary)] w-4 h-4"
+              />
+              <span>
+                {lang === 'bn' ? 'দৈনিক তিলাওয়াত' : lang === 'ar' ? 'تذكير التلاوة' : 'Daily Quran Alert'}
+              </span>
+            </label>
+            {settings.remindersEnabled && (
+              <input
+                type="time"
+                value={settings.reminderTime}
+                onChange={(e) => updateSettings({ reminderTime: e.target.value })}
+                className="rounded border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2 py-0.5 text-xs tabular-nums"
+                aria-label="Daily reminder time"
+              />
+            )}
           </div>
         </div>
       </section>
@@ -405,6 +541,44 @@ export const SettingsView: React.FC = () => {
             {batchProgress}
           </p>
         )}
+
+        <p className="text-[11px] text-[var(--qm-ink-muted)]">
+          {lang === 'bn'
+            ? 'সম্পূর্ণ ১১৪টি সূরা সংরক্ষণ করলে ইন্টারনেট ছাড়াই বাংলা, ইংরেজি ও আরবি অনুসন্ধান কাজ করবে।'
+            : lang === 'ar'
+            ? 'حفظ السور الـ ١١٤ يمكّن البحث الكامل دون اتصال بالإنترنت.'
+            : 'Downloading all 114 Surahs also builds your complete offline Bengali/English/Arabic search index.'}
+        </p>
+
+        <div className="pt-3 border-t border-[var(--qm-border)] flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-[var(--qm-ink-muted)] tabular-nums">
+            <span className="font-semibold text-[var(--qm-ink)]">
+              {lang === 'bn' ? 'অফলাইন অডিও স্টোরেজ:' : lang === 'ar' ? 'تخزين الصوت المحلي:' : 'Offline Audio Cache:'}
+            </span>{' '}
+            {lang === 'bn'
+              ? `${formatNumber(audioCount, 'bn')}টি সূরা অডিও · ~${formatNumber(audioMB, 'bn')} মেগাবাইট`
+              : lang === 'ar'
+              ? `${formatNumber(audioCount, 'ar')} ملف صوتي · ~${formatNumber(audioMB, 'ar')} ميجابايت`
+              : `${audioCount} cached Surah MP3s · ~${audioMB} MB`}
+          </div>
+          <button
+            onClick={async () => {
+              await clearAllCachedAudio();
+              await refreshStorageStats();
+              showToast(
+                lang === 'bn'
+                  ? 'সংরক্ষিত সব অডিও মুছে ফেলা হয়েছে'
+                  : lang === 'ar'
+                  ? 'تم مسح جميع الملفات الصوتية'
+                  : 'Cleared all cached offline audio'
+              );
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--qm-border)] text-xs text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)] cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />{' '}
+            {lang === 'bn' ? 'অডিও ক্যাশ মুছুন' : lang === 'ar' ? 'مسح الصوت' : 'Clear Audio Cache'}
+          </button>
+        </div>
       </section>
 
       {/* Bengali Transliteration Dataset Import (Zero AI Fabrication) */}
@@ -501,6 +675,13 @@ export const SettingsView: React.FC = () => {
               {tr.surahs}: {formatNumber(integrity.surahCount, lang)} / {formatNumber(114, lang)} ·{' '}
               {tr.juz}: {formatNumber(integrity.juzCount, lang)} / {formatNumber(30, lang)} ·{' '}
               {tr.ayahs}: {formatNumber(integrity.totalAyahsSum, lang)} / {formatNumber(integrity.expectedAyahs, lang)}
+            </p>
+            <p className="text-[var(--qm-ink-muted)]">
+              {lang === 'bn'
+                ? 'বিসমিল্লাহ সূচক (সূরা ৯ ছাড়া) ও সূরা আল-ফাতিহা (৭ আয়াত) যাচাইকৃত।'
+                : lang === 'ar'
+                ? 'تم التحقق من البسملة (عدا سورة التوبة) وسورة الفاتحة (٧ آيات).'
+                : 'Verified Bismillah flags (except Surah 9) & Al-Fatihah 7-verse structure.'}
             </p>
             {integrity.alignmentErrors.length > 0 && (
               <p className="text-[var(--qm-gold)]">{integrity.alignmentErrors.join(' · ')}</p>

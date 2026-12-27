@@ -6,6 +6,7 @@ import type {
   Reciter,
   TafsirEdition,
 } from '../types/quran';
+import { BANGLADESH_DISTRICTS } from './bangladeshDistricts';
 
 export const TOTAL_QURAN_SURAHS = 114;
 export const TOTAL_QURAN_JUZ = 30;
@@ -259,15 +260,7 @@ export const DAILY_AYAH_POOL: Array<{ surah: number; ayah: number }> = [
   { surah: 21, ayah: 87 },
 ];
 
-export const PRESET_CITIES: PrayerLocation[] = [
-  { name: 'Dhaka, Bangladesh', lat: 23.8103, lng: 90.4125, timezoneOffsetHours: 6, source: 'preset' },
-  { name: 'Chattogram, Bangladesh', lat: 22.3569, lng: 91.7832, timezoneOffsetHours: 6, source: 'preset' },
-  { name: 'Sylhet, Bangladesh', lat: 24.8949, lng: 91.8687, timezoneOffsetHours: 6, source: 'preset' },
-  { name: 'Rajshahi, Bangladesh', lat: 24.3745, lng: 88.6042, timezoneOffsetHours: 6, source: 'preset' },
-  { name: 'Khulna, Bangladesh', lat: 22.8456, lng: 89.5403, timezoneOffsetHours: 6, source: 'preset' },
-  { name: 'Barishal, Bangladesh', lat: 22.701, lng: 90.3535, timezoneOffsetHours: 6, source: 'preset' },
-  { name: 'Rangpur, Bangladesh', lat: 25.7439, lng: 89.2752, timezoneOffsetHours: 6, source: 'preset' },
-  { name: 'Mymensingh, Bangladesh', lat: 24.7471, lng: 90.4203, timezoneOffsetHours: 6, source: 'preset' },
+export const INTERNATIONAL_CITIES: PrayerLocation[] = [
   { name: 'Makkah, Saudi Arabia', lat: 21.4225, lng: 39.8262, timezoneOffsetHours: 3, source: 'preset' },
   { name: 'Madinah, Saudi Arabia', lat: 24.4672, lng: 39.6112, timezoneOffsetHours: 3, source: 'preset' },
   { name: 'Kolkata, India', lat: 22.5726, lng: 88.3639, timezoneOffsetHours: 5.5, source: 'preset' },
@@ -276,6 +269,11 @@ export const PRESET_CITIES: PrayerLocation[] = [
   { name: 'London, United Kingdom', lat: 51.5072, lng: -0.1276, timezoneOffsetHours: 0, source: 'preset' },
   { name: 'New York, USA', lat: 40.7128, lng: -74.006, timezoneOffsetHours: -5, source: 'preset' },
   { name: 'Cairo, Egypt', lat: 30.0444, lng: 31.2357, timezoneOffsetHours: 2, source: 'preset' },
+];
+
+export const PRESET_CITIES: PrayerLocation[] = [
+  ...BANGLADESH_DISTRICTS,
+  ...INTERNATIONAL_CITIES,
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -288,6 +286,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   languageMode: 'ar-bn-en',
   showTransliteration: true,
   showInlineWordByWord: false,
+  showTajweed: false,
+  hifzTestMode: false,
   readerLayout: 'verse',
   bnEditionId: 'bn.taisirul',
   enEditionId: 'en.sahih',
@@ -298,6 +298,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   wakeLockEnabled: false,
   remindersEnabled: false,
   reminderTime: '06:00',
+  prayerAlertsEnabled: false,
+  sehriIftarAlertsEnabled: false,
   prayerMethod: 'karachi',
   asrSchool: 'hanafi',
   prayerLocation: PRESET_CITIES[0],

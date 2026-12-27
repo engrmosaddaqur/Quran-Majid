@@ -14,6 +14,8 @@ import {
   fetchFullSurahAudioUrl,
   fetchSurahAudioMap,
 } from '../lib/quranApi';
+import { calculatePrayerTimes, localizePrayerName, localizeTime } from '../lib/islamicTools';
+import { getNotificationPermission, maybeFireScheduledAlert } from '../lib/prayerAlerts';
 import { computeStreak, localStore } from '../lib/storage';
 import type {
   AppSettings,
@@ -32,6 +34,16 @@ import type {
   SurahSummary,
 } from '../types/quran';
 
+export type ToolsSubTab = 'prayer' | 'ramadan' | 'tasbih' | 'zakat' | 'duas';
+
+export interface HifzLoopConfig {
+  enabled: boolean;
+  startAyah: number;
+  endAyah: number;
+  repeat: number; // 0 = infinite
+  pauseSec: number;
+}
+
 export interface AudioState {
   isPlaying: boolean;
   isLoading: boolean;
@@ -44,6 +56,7 @@ export interface AudioState {
   duration: number;
   repeatAyah: 'off' | '3x' | 'loop';
   repeatSurah: boolean;
+  hifzLoop: HifzLoopConfig;
   speed: number;
   error: string | null;
 }
@@ -51,6 +64,8 @@ export interface AudioState {
 interface AppContextValue {
   activeTab: AppTab;
   setActiveTab: (tab: AppTab) => void;
+  toolsSubTab: ToolsSubTab;
+  setToolsSubTab: (tab: ToolsSubTab) => void;
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
 
@@ -116,6 +131,7 @@ interface AppContextValue {
   seekAudio: (seconds: number) => void;
   setRepeatAyah: (mode: AudioState['repeatAyah']) => void;
   setRepeatSurah: (val: boolean) => void;
+  setHifzLoop: (patch: Partial<HifzLoopConfig>) => void;
   setAudioSpeed: (speed: number) => void;
   playWordAudio: (url: string | null) => void;
 
@@ -127,8 +143,22 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeTab, setActiveTab] = useState<AppTab>('home');
+  const [activeTab, setActiveTabState] = useState<AppTab>('home');
+  const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>('prayer');
   const [searchOpen, setSearchOpen] = useState(false);
+
+  const setActiveTab = useCallback((tab: AppTab) => {
+    setActiveTabState((prev) => {
+      if (prev !== tab && typeof window !== 'undefined' && window.history?.pushState) {
+        try {
+          window.history.pushState({ qmTab: tab }, '', `#${tab}`);
+        } catch {
+          // ignore history errors inside restricted frames
+        }
+      }
+      return tab;
+    });
+  }, []);
 
   const [surahs, setSurahs] = useState<SurahSummary[]>([]);
   const [juzs, setJuzs] = useState<JuzSummary[]>([]);
@@ -256,7 +286,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setActiveTab('quran');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    []
+    [setActiveTab]
   );
 
   const openPage = useCallback((pageNumber: number) => {
@@ -265,13 +295,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     updateSettings({ readerLayout: 'page' });
     setActiveTab('quran');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [updateSettings]);
+  }, [setActiveTab, updateSettings]);
 
   const openLearn = useCallback((mode: 'wbw' | 'tafsir', surahId: number, ayahNumber = 1) => {
     setLearnTarget({ mode, surahId, ayahNumber, ts: Date.now() });
     setActiveTab('learn');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [setActiveTab]);
 
   // Bookmarks & folders
   const addFolder = useCallback((name: string) => {
@@ -538,7 +568,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const wordAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioCacheMapRef = useRef<Map<string, Map<number, string>>>(new Map());
   const repeatCounterRef = useRef<number>(0);
+  const hifzRangeCounterRef = useRef<number>(0);
+  const pauseTimerRef = useRef<number | null>(null);
   const playRequestIdRef = useRef<number>(0);
+
+  const clearPauseTimer = useCallback(() => {
+    if (pauseTimerRef.current !== null) {
+      window.clearTimeout(pauseTimerRef.current);
+      pauseTimerRef.current = null;
+    }
+  }, []);
 
   const [audio, setAudio] = useState<AudioState>({
     isPlaying: false,
@@ -552,6 +591,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     duration: 0,
     repeatAyah: 'off',
     repeatSurah: false,
+    hifzLoop: {
+      enabled: false,
+      startAyah: 1,
+      endAyah: 7,
+      repeat: 3,
+      pauseSec: 0,
+    },
     speed: settings.audioSpeed || 1,
     error: null,
   });
@@ -786,6 +832,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [playAyahInternal, playSurah]);
 
   const stopAudio = useCallback(() => {
+    clearPauseTimer();
     playRequestIdRef.current += 1;
     if (audioRef.current) {
       audioRef.current.pause();
@@ -860,6 +907,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAudio((prev) => ({ ...prev, repeatSurah: val }));
   }, []);
 
+  const setHifzLoop = useCallback((patch: Partial<HifzLoopConfig>) => {
+    hifzRangeCounterRef.current = 0;
+    clearPauseTimer();
+    setAudio((prev) => {
+      const next = { ...prev.hifzLoop, ...patch };
+      if (next.startAyah > next.endAyah) {
+        if (patch.startAyah !== undefined) next.endAyah = next.startAyah;
+        else next.startAyah = next.endAyah;
+      }
+      return { ...prev, hifzLoop: next };
+    });
+  }, [clearPauseTimer]);
+
   const setAudioSpeed = useCallback(
     (speed: number) => {
       if (audioRef.current) audioRef.current.playbackRate = speed;
@@ -919,6 +979,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return;
       }
       repeatCounterRef.current = 0;
+
+      // Hifz range loop handling (startAyah -> endAyah, repeat count, optional pause gap)
+      if (st.hifzLoop.enabled) {
+        const meta = surahsRef.current.find((s) => s.id === st.surahId);
+        const maxV = meta?.versesCount || 286;
+        const startA = Math.max(1, Math.min(maxV, st.hifzLoop.startAyah));
+        const endA = Math.max(startA, Math.min(maxV, st.hifzLoop.endAyah));
+        const scheduleNext = (targetAyah: number) => {
+          const delayMs = Math.max(0, st.hifzLoop.pauseSec * 1000);
+          clearPauseTimer();
+          if (delayMs > 0) {
+            pauseTimerRef.current = window.setTimeout(() => {
+              pauseTimerRef.current = null;
+              playAyahInternal(st.surahId, targetAyah, st.reciterId, st.mode);
+            }, delayMs);
+          } else {
+            playAyahInternal(st.surahId, targetAyah, st.reciterId, st.mode);
+          }
+        };
+
+        if (st.ayahNumber < endA) {
+          scheduleNext(st.ayahNumber + 1);
+          return;
+        }
+        const canRepeat =
+          st.hifzLoop.repeat === 0 || hifzRangeCounterRef.current + 1 < st.hifzLoop.repeat;
+        if (canRepeat) {
+          hifzRangeCounterRef.current += 1;
+          scheduleNext(startA);
+          return;
+        }
+        hifzRangeCounterRef.current = 0;
+        setAudio((prev) => ({ ...prev, isPlaying: false }));
+        return;
+      }
+
       const meta = surahsRef.current.find((s) => s.id === st.surahId);
       if (meta && st.ayahNumber < meta.versesCount) {
         playAyahInternal(st.surahId, st.ayahNumber + 1, st.reciterId, st.mode);
@@ -953,12 +1049,172 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     return () => {
+      clearPauseTimer();
       el.removeEventListener('timeupdate', onTime);
       el.removeEventListener('ended', onEnded);
       el.removeEventListener('pause', onPause);
       el.removeEventListener('play', onPlay);
     };
-  }, [nextAyah, playAyahInternal, playOpeningBismillah, prevAyah]);
+  }, [clearPauseTimer, nextAyah, playAyahInternal, playOpeningBismillah, prevAyah]);
+
+  // Background Prayer, Sehri/Iftar & Daily Reading Alert Scheduler (checks every 30s)
+  useEffect(() => {
+    const enabled =
+      settings.prayerAlertsEnabled || settings.sehriIftarAlertsEnabled || settings.remindersEnabled;
+    if (!enabled) return;
+
+    const tick = () => {
+      if (getNotificationPermission() !== 'granted') return;
+      const now = new Date();
+      const tz =
+        typeof settings.prayerLocation.timezoneOffsetHours === 'number'
+          ? settings.prayerLocation.timezoneOffsetHours
+          : -now.getTimezoneOffset() / 60;
+      const shifted = new Date(now.getTime() + tz * 3600_000);
+      const dayKey = `${shifted.getUTCFullYear()}-${shifted.getUTCMonth() + 1}-${shifted.getUTCDate()}`;
+      const curMin = shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+      const lang = settings.uiLanguage;
+
+      const schedule = calculatePrayerTimes(
+        now,
+        settings.prayerLocation.lat,
+        settings.prayerLocation.lng,
+        settings.prayerMethod,
+        settings.asrSchool,
+        settings.prayerLocation.timezoneOffsetHours
+      );
+
+      const parseClockMin = (str: string) => {
+        const m = str.match(/(\d{1,2}):(\d{2})/);
+        if (!m) return -1;
+        let h = Number(m[1]);
+        const min = Number(m[2]);
+        if (/pm/i.test(str) && h !== 12) h += 12;
+        if (/am/i.test(str) && h === 12) h = 0;
+        return h * 60 + min;
+      };
+
+      if (settings.prayerAlertsEnabled) {
+        const prayers: Array<[string, string]> = [
+          ['Fajr', schedule.fajr],
+          ['Dhuhr', schedule.dhuhr],
+          ['Asr', schedule.asr],
+          ['Maghrib', schedule.maghrib],
+          ['Isha', schedule.isha],
+        ];
+        for (const [name, timeStr] of prayers) {
+          const target = parseClockMin(timeStr);
+          if (target >= 0 && curMin === target) {
+            const localName = localizePrayerName(name, lang);
+            const localTime = localizeTime(timeStr, lang);
+            maybeFireScheduledAlert(
+              `${dayKey}:prayer-${name}`,
+              lang === 'bn' ? `${localName} এর ওয়াক্ত হয়েছে` : `${localName} Prayer Time`,
+              lang === 'bn'
+                ? `${localName} শুরু হয়েছে (${localTime})`
+                : `It is time for ${localName} (${localTime}).`
+            );
+          }
+        }
+      }
+
+      if (settings.sehriIftarAlertsEnabled) {
+        const sehriMin = parseClockMin(schedule.sehriEnd);
+        if (sehriMin >= 0 && curMin === Math.max(0, sehriMin - 10)) {
+          maybeFireScheduledAlert(
+            `${dayKey}:sehri-warn`,
+            lang === 'bn' ? 'সাহরির শেষ সময় আসন্ন' : 'Sehri Ending Soon',
+            lang === 'bn'
+              ? `সাহরি শেষ হতে ১০ মিনিট বাকি (${localizeTime(schedule.sehriEnd, lang)})`
+              : `10 minutes until Sehri ends (${schedule.sehriEnd}).`
+          );
+        }
+        const iftarMin = parseClockMin(schedule.iftar);
+        if (iftarMin >= 0 && curMin === iftarMin) {
+          maybeFireScheduledAlert(
+            `${dayKey}:iftar-now`,
+            lang === 'bn' ? 'ইফতারের সময় হয়েছে' : 'Iftar Time',
+            lang === 'bn'
+              ? `আলহামদুলিল্লাহ! ইফতারের সময় হয়েছে (${localizeTime(schedule.iftar, lang)})`
+              : `It is time for Iftar (${schedule.iftar}).`
+          );
+        }
+      }
+
+      if (settings.remindersEnabled && settings.reminderTime) {
+        const [rh, rm] = settings.reminderTime.split(':').map(Number);
+        const localCurMin = now.getHours() * 60 + now.getMinutes();
+        if (Number.isFinite(rh) && Number.isFinite(rm) && localCurMin === rh * 60 + rm) {
+          const localDay = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+          maybeFireScheduledAlert(
+            `${localDay}:daily-quran`,
+            lang === 'bn' ? 'কুরআন তিলাওয়াতের সময়' : 'Daily Quran Reminder',
+            lang === 'bn'
+              ? 'আজকের তিলাওয়াত ও অধ্যয়ন শুরু করুন।'
+              : 'Take a peaceful moment for your daily Quran reading.'
+          );
+        }
+      }
+    };
+
+    tick();
+    const id = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(id);
+  }, [
+    settings.prayerAlertsEnabled,
+    settings.sehriIftarAlertsEnabled,
+    settings.remindersEnabled,
+    settings.reminderTime,
+    settings.prayerLocation,
+    settings.prayerMethod,
+    settings.asrSchool,
+    settings.uiLanguage,
+  ]);
+
+  // Android back-button / browser popstate handling
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      const targetTab = (e.state as { qmTab?: AppTab } | null)?.qmTab;
+      if (targetTab) {
+        setActiveTabState(targetTab);
+      } else {
+        setActiveTabState('home');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Global keyboard shortcuts (Cmd/Ctrl+K or '/' -> Search, Esc -> Close modal, Space on audio tab)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const isEditable =
+        tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(target?.isContentEditable);
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+        return;
+      }
+      if (e.key === 'Escape' && searchOpen) {
+        e.preventDefault();
+        setSearchOpen(false);
+        return;
+      }
+      if (isEditable) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        setSearchOpen(true);
+      } else if (e.code === 'Space' && activeTab === 'audio' && tag !== 'button') {
+        e.preventDefault();
+        togglePlayPause();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTab, searchOpen, togglePlayPause]);
 
   const replaceAllUserData = useCallback(() => {
     setSettings(localStore.loadSettings());
@@ -975,6 +1231,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     () => ({
       activeTab,
       setActiveTab,
+      toolsSubTab,
+      setToolsSubTab,
       searchOpen,
       setSearchOpen,
       surahs,
@@ -1027,6 +1285,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       seekAudio,
       setRepeatAyah,
       setRepeatSurah,
+      setHifzLoop,
       setAudioSpeed,
       playWordAudio,
       toastMessage,
@@ -1035,6 +1294,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }),
     [
       activeTab,
+      setActiveTab,
+      toolsSubTab,
       searchOpen,
       surahs,
       juzs,
@@ -1086,6 +1347,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       seekAudio,
       setRepeatAyah,
       setRepeatSurah,
+      setHifzLoop,
       setAudioSpeed,
       playWordAudio,
       toastMessage,

@@ -10,6 +10,7 @@ import {
   Play,
   ScrollText,
   Search,
+  Timer,
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -31,9 +32,11 @@ import {
   calculatePrayerTimes,
   calculateQiblaBearing,
   compassDirectionLabel,
+  formatCountdownHMS,
   formatLocalizedNumber,
   formatMinutesDelta,
   getHijriDateFormatted,
+  getNextFastEvent,
   localizeCityName,
   localizePrayerName,
   localizeTime,
@@ -59,6 +62,7 @@ export const HomeView: React.FC = () => {
     bookmarks,
     bnTranslitMap,
     setActiveTab,
+    setToolsSubTab,
     setSearchOpen,
     openSurah,
     openLearn,
@@ -67,6 +71,11 @@ export const HomeView: React.FC = () => {
   } = useApp();
 
   const tr = t(settings.uiLanguage);
+  const [tickNow, setTickNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setTickNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
   const now = useMemo(() => new Date(), []);
   const hijri = useMemo(
     () => getHijriDateFormatted(now, settings.uiLanguage, settings.hijriAdjustmentDays),
@@ -84,6 +93,11 @@ export const HomeView: React.FC = () => {
         settings.prayerLocation.timezoneOffsetHours
       ),
     [now, settings.prayerLocation, settings.prayerMethod, settings.asrSchool]
+  );
+
+  const fastEvent = useMemo(
+    () => getNextFastEvent(tickNow, prayer, settings.prayerLocation.timezoneOffsetHours),
+    [tickNow, prayer, settings.prayerLocation.timezoneOffsetHours]
   );
 
   const qiblaBearing = useMemo(
@@ -403,6 +417,27 @@ export const HomeView: React.FC = () => {
                 </span>
               </div>
             </div>
+
+            <button
+              onClick={() => {
+                setToolsSubTab('ramadan');
+                setActiveTab('tools');
+              }}
+              className="mt-2 w-full rounded-lg border border-[var(--qm-gold-line)]/50 bg-[var(--qm-gold-soft)]/35 hover:bg-[var(--qm-gold-soft)]/60 px-2.5 py-1.5 flex items-center justify-between text-[11px] transition-colors cursor-pointer tabular-nums"
+            >
+              <span className="inline-flex items-center gap-1.5 text-[var(--qm-ink)] font-medium">
+                <Timer className="w-3.5 h-3.5 text-[var(--qm-gold)]" />
+                {localizePrayerName(fastEvent.kind, settings.uiLanguage)}{' '}
+                {settings.uiLanguage === 'bn'
+                  ? 'বাকি'
+                  : settings.uiLanguage === 'ar'
+                  ? 'المتبقي'
+                  : 'countdown'}
+              </span>
+              <span className="font-semibold text-[var(--qm-gold)]">
+                {formatCountdownHMS(fastEvent.remainingSeconds, settings.uiLanguage)}
+              </span>
+            </button>
 
             {(() => {
               const parseMin = (str: string) => {

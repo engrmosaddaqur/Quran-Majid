@@ -9,6 +9,7 @@ import {
   Repeat,
   SkipBack,
   SkipForward,
+  Trash2,
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -27,6 +28,7 @@ import {
   fetchSurahAyahs,
   getCachedAudioMap,
   getCachedAudioUrls,
+  removeCachedAudioForSurah,
 } from '../lib/quranApi';
 import type { AyahData } from '../types/quran';
 import {
@@ -62,6 +64,7 @@ export const AudioView: React.FC = () => {
     seekAudio,
     setRepeatAyah,
     setRepeatSurah,
+    setHifzLoop,
     setAudioSpeed,
     updateSettings,
     openSurah,
@@ -157,11 +160,37 @@ export const AudioView: React.FC = () => {
       const updated = await getCachedAudioUrls();
       setCachedUrls(updated);
       setCachedMap(getCachedAudioMap());
-      showToast(`Cached Surah ${surahId} audio for offline playback`);
+      showToast(
+        lang === 'bn'
+          ? `সূরা ${formatNumber(surahId, 'bn')} অফলাইনের জন্য সংরক্ষিত হয়েছে`
+          : lang === 'ar'
+          ? `تم حفظ سورة ${formatNumber(surahId, 'ar')} للاستماع دون اتصال`
+          : `Cached Surah ${surahId} audio for offline playback`
+      );
     } else {
-      showToast('Audio download unavailable for this reciter/browser (CORS restriction)');
+      showToast(
+        lang === 'bn'
+          ? 'এই কারী বা ব্রাউজারে অডিও ডাউনলোড সীমাবদ্ধ (CORS)'
+          : lang === 'ar'
+          ? 'تعذر تنزيل الصوت لهذا القارئ أو المتصفح'
+          : 'Audio download unavailable for this reciter/browser (CORS restriction)'
+      );
     }
     setDownloadingId(null);
+  };
+
+  const handleRemoveCache = async (surahId: number) => {
+    await removeCachedAudioForSurah(surahId, selectedReciter);
+    const updated = await getCachedAudioUrls();
+    setCachedUrls(updated);
+    setCachedMap(getCachedAudioMap());
+    showToast(
+      lang === 'bn'
+        ? `সূরা ${formatNumber(surahId, 'bn')} এর অফলাইন অডিও মুছে ফেলা হয়েছে`
+        : lang === 'ar'
+        ? `تم حذف الصوت المحفوظ لسورة ${formatNumber(surahId, 'ar')}`
+        : `Removed cached audio for Surah ${surahId}`
+    );
   };
 
   const isSurahCached = (surahId: number) => {
@@ -384,6 +413,131 @@ export const AudioView: React.FC = () => {
         {audio.error && (
           <p className="relative z-10 text-xs text-[#f3e6c2]">{audio.error}</p>
         )}
+      </section>
+
+      {/* Hifz Memorization Range Loop Panel */}
+      <section className="rounded-2xl qm-card p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--qm-ink)] inline-flex items-center gap-2">
+              <Repeat className="w-4 h-4 text-[var(--qm-primary)]" />
+              {lang === 'bn'
+                ? 'হিফজ আয়াত রেঞ্জ লুপ'
+                : lang === 'ar'
+                ? 'تكرار نطاق الآيات للحفظ'
+                : 'Hifz Memorization Range Loop'}
+            </h3>
+            <p className="text-[11px] text-[var(--qm-ink-muted)] mt-0.5">
+              {lang === 'bn'
+                ? 'নির্দিষ্ট আয়াত থেকে আয়াত পর্যন্ত বারবার শুনুন ও বিরতি দিন।'
+                : lang === 'ar'
+                ? 'اختر نطاق الآيات وعدد التكرارات ومدة التوقف بينها.'
+                : 'Loop any verse range with repeat count and pause gap for memorization.'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--qm-ink)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={audio.hifzLoop.enabled}
+                onChange={(e) => setHifzLoop({ enabled: e.target.checked })}
+                className="accent-[var(--qm-primary)] w-4 h-4"
+              />
+              <span>
+                {audio.hifzLoop.enabled
+                  ? lang === 'bn'
+                    ? 'চালু'
+                    : lang === 'ar'
+                    ? 'مفعل'
+                    : 'Active'
+                  : lang === 'bn'
+                  ? 'বন্ধ'
+                  : lang === 'ar'
+                  ? 'إيقاف'
+                  : 'Off'}
+              </span>
+            </label>
+            {audio.hifzLoop.enabled && (
+              <button
+                onClick={() => playAyah(audio.surahId, audio.hifzLoop.startAyah, selectedReciter)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] text-xs font-medium cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                {lang === 'bn' ? 'লুপ শুরু' : lang === 'ar' ? 'ابدأ' : 'Start Loop'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <label className="space-y-1">
+            <span className="text-[11px] text-[var(--qm-ink-muted)] block">
+              {lang === 'bn' ? 'শুরু আয়াত' : lang === 'ar' ? 'من آية' : 'From Ayah'}
+            </span>
+            <input
+              type="number"
+              min={1}
+              max={currentSurah?.versesCount || 286}
+              value={audio.hifzLoop.startAyah}
+              onChange={(e) =>
+                setHifzLoop({
+                  startAyah: Math.max(1, Math.min(currentSurah?.versesCount || 286, Number(e.target.value) || 1)),
+                })
+              }
+              className="w-full rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 tabular-nums text-[var(--qm-ink)]"
+            />
+          </label>
+
+          <label className="space-y-1">
+            <span className="text-[11px] text-[var(--qm-ink-muted)] block">
+              {lang === 'bn' ? 'শেষ আয়াত' : lang === 'ar' ? 'إلى آية' : 'To Ayah'}
+            </span>
+            <input
+              type="number"
+              min={1}
+              max={currentSurah?.versesCount || 286}
+              value={audio.hifzLoop.endAyah}
+              onChange={(e) =>
+                setHifzLoop({
+                  endAyah: Math.max(1, Math.min(currentSurah?.versesCount || 286, Number(e.target.value) || 1)),
+                })
+              }
+              className="w-full rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 tabular-nums text-[var(--qm-ink)]"
+            />
+          </label>
+
+          <label className="space-y-1">
+            <span className="text-[11px] text-[var(--qm-ink-muted)] block">
+              {lang === 'bn' ? 'পুনরাবৃত্তি' : lang === 'ar' ? 'التكرار' : 'Repeat'}
+            </span>
+            <select
+              value={audio.hifzLoop.repeat}
+              onChange={(e) => setHifzLoop({ repeat: Number(e.target.value) })}
+              className="w-full rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 text-[var(--qm-ink)]"
+            >
+              <option value={1}>{formatNumber(1, lang)}×</option>
+              <option value={3}>{formatNumber(3, lang)}×</option>
+              <option value={5}>{formatNumber(5, lang)}×</option>
+              <option value={10}>{formatNumber(10, lang)}×</option>
+              <option value={0}>∞ {lang === 'bn' ? 'অসীম' : lang === 'ar' ? 'مستمر' : 'Loop'}</option>
+            </select>
+          </label>
+
+          <label className="space-y-1">
+            <span className="text-[11px] text-[var(--qm-ink-muted)] block">
+              {lang === 'bn' ? 'বিরতি' : lang === 'ar' ? 'التوقف' : 'Pause Gap'}
+            </span>
+            <select
+              value={audio.hifzLoop.pauseSec}
+              onChange={(e) => setHifzLoop({ pauseSec: Number(e.target.value) })}
+              className="w-full rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 text-[var(--qm-ink)]"
+            >
+              <option value={0}>{formatNumber(0, lang)}s</option>
+              <option value={2}>{formatNumber(2, lang)}s</option>
+              <option value={5}>{formatNumber(5, lang)}s</option>
+            </select>
+          </label>
+        </div>
       </section>
 
       {/* Live Currently-Playing Ayah Card */}
@@ -681,16 +835,27 @@ export const AudioView: React.FC = () => {
                     {lang === 'bn' ? 'আয়াত মোড' : lang === 'ar' ? 'وضع الآية' : 'Ayah mode'}
                   </button>
                   <button
-                    onClick={() => handleDownload(s.id)}
+                    onClick={() => (cached ? handleRemoveCache(s.id) : handleDownload(s.id))}
                     disabled={downloadingId === s.id}
-                    className="p-2 rounded-lg text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] hover:text-[var(--qm-primary)] cursor-pointer"
-                    title={cached ? 'Cached offline' : 'Cache for offline playback'}
-                    aria-label={`Cache Surah ${s.id}`}
+                    className="p-2 rounded-lg text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] hover:text-[var(--qm-primary)] cursor-pointer inline-flex items-center gap-1"
+                    title={
+                      cached
+                        ? lang === 'bn'
+                          ? 'অফলাইন অডিও মুছুন'
+                          : 'Remove cached offline audio'
+                        : lang === 'bn'
+                        ? 'অফলাইনের জন্য সংরক্ষণ করুন'
+                        : 'Cache for offline playback'
+                    }
+                    aria-label={cached ? `Remove cached Surah ${s.id}` : `Cache Surah ${s.id}`}
                   >
                     {downloadingId === s.id ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : cached ? (
-                      <CheckCircle2 className="w-4 h-4 text-[var(--qm-primary)]" />
+                      <>
+                        <CheckCircle2 className="w-4 h-4 text-[var(--qm-primary)]" />
+                        <Trash2 className="w-3.5 h-3.5 text-[var(--qm-ink-muted)] hover:text-red-600" />
+                      </>
                     ) : (
                       <Download className="w-4 h-4" />
                     )}

@@ -1,7 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Compass, LocateFixed, MapPin } from 'lucide-react';
+import {
+  Calculator,
+  CalendarDays,
+  Compass,
+  HandHeart,
+  LocateFixed,
+  MapPin,
+  MoonStar,
+  Timer,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { PRESET_CITIES } from '../lib/catalog';
+import { INTERNATIONAL_CITIES, PRESET_CITIES, formatNumber } from '../lib/catalog';
+import { BANGLADESH_DISTRICTS, BD_DIVISIONS } from '../lib/bangladeshDistricts';
 import {
   PRAYER_METHODS,
   calculateDistanceToKaabaKm,
@@ -22,13 +32,16 @@ import {
   toArDigits,
   toBnDigits,
 } from '../lib/islamicTools';
-import { formatNumber } from '../lib/catalog';
 import { t } from '../lib/i18n';
 import type { AsrSchool, PrayerCalcMethod } from '../types/quran';
 import { CornerArabesque } from '../components/Ornaments';
+import { RamadanTimetableCard } from '../components/tools/RamadanTimetableCard';
+import { TasbihCard } from '../components/tools/TasbihCard';
+import { ZakatCalculatorCard } from '../components/tools/ZakatCalculatorCard';
+import { DuasCollectionCard } from '../components/tools/DuasCollectionCard';
 
 export const ToolsView: React.FC = () => {
-  const { settings, updateSettings, showToast } = useApp();
+  const { settings, updateSettings, showToast, toolsSubTab, setToolsSubTab } = useApp();
   const lang = settings.uiLanguage;
   const tr = t(lang);
   const [locLoading, setLocLoading] = useState(false);
@@ -90,7 +103,13 @@ export const ToolsView: React.FC = () => {
 
   const requestGPS = () => {
     if (!navigator.geolocation) {
-      showToast('Geolocation is not supported in this browser.');
+      showToast(
+        lang === 'bn'
+          ? 'এই ব্রাউজারে জিপিএস সমর্থিত নয়।'
+          : lang === 'ar'
+          ? 'تحديد الموقع غير مدعوم في هذا المتصفح.'
+          : 'Geolocation is not supported in this browser.'
+      );
       return;
     }
     setLocLoading(true);
@@ -106,11 +125,23 @@ export const ToolsView: React.FC = () => {
           },
         });
         setLocLoading(false);
-        showToast('Updated prayer location from GPS');
+        showToast(
+          lang === 'bn'
+            ? 'জিপিএস থেকে অবস্থান হালনাগাদ করা হয়েছে'
+            : lang === 'ar'
+            ? 'تم تحديث الموقع من GPS'
+            : 'Updated prayer location from GPS'
+        );
       },
       () => {
         setLocLoading(false);
-        showToast('Location permission denied — choose a city manually.');
+        showToast(
+          lang === 'bn'
+            ? 'লোকেশন অনুমতি পাওয়া যায়নি — তালিকা থেকে জেলা নির্বাচন করুন।'
+            : lang === 'ar'
+            ? 'تم رفض إذن الموقع — اختر مدينة يدوياً.'
+            : 'Location permission denied — choose a city manually.'
+        );
       },
       { timeout: 8000 }
     );
@@ -150,51 +181,108 @@ export const ToolsView: React.FC = () => {
       try {
         const res = await devOri.requestPermission();
         if (res !== 'granted') {
-          showToast('Compass sensor permission denied.');
+          showToast(
+            lang === 'bn'
+              ? 'কম্পাস সেন্সরের অনুমতি পাওয়া যায়নি।'
+              : lang === 'ar'
+              ? 'تم رفض إذن البوصلة.'
+              : 'Compass sensor permission denied.'
+          );
           return;
         }
       } catch {
-        showToast('Compass sensor unavailable.');
+        showToast(
+          lang === 'bn'
+            ? 'কম্পাস সেন্সর উপলব্ধ নয়।'
+            : lang === 'ar'
+            ? 'مستشعر البوصلة غير متوفر.'
+            : 'Compass sensor unavailable.'
+        );
         return;
       }
     }
     setCompassActive(true);
-    showToast('Compass sensor enabled (available on supported mobile devices).');
+    showToast(
+      lang === 'bn'
+        ? 'কম্পাস সেন্সর চালু হয়েছে (সমর্থিত মোবাইল ডিভাইসে কাজ করে)।'
+        : lang === 'ar'
+        ? 'تم تفعيل مستشعر البوصلة.'
+        : 'Compass sensor enabled (available on supported mobile devices).'
+    );
   };
 
   const needleRotation = deviceHeading !== null ? qiblaBearing - deviceHeading : qiblaBearing;
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-medium text-[var(--qm-primary)]">
-          {lang === 'bn'
-            ? 'সহায়ক ইসলামী টুলস'
-            : lang === 'ar'
-            ? 'أدوات إسلامية مساعدة'
-            : 'Supplementary Islamic Tools'}
-        </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5">
-          {lang === 'bn'
-            ? 'নামাজের সময়সূচী, কিবলা ও হিজরি ক্যালেন্ডার'
-            : lang === 'ar'
-            ? 'أوقات الصلاة والقبلة والتقويم الهجري'
-            : 'Prayer Times, Qibla & Hijri Calendar'}
-        </h1>
-        <p className="text-xs text-[var(--qm-ink-muted)] mt-1">
-          {lang === 'bn'
-            ? 'আপনার ডিভাইসেই হিসাব করা হয়। আপনার অনুমতি ছাড়া কোনো লোকেশন নেওয়া হয় না।'
-            : lang === 'ar'
-            ? 'تُحسب محلياً على جهازك. لا يُطلب الإذن إلا عند اختيارك.'
-            : 'Calculated locally on your device. Permissions are requested only when you opt in.'}
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium text-[var(--qm-primary)]">
+            {lang === 'bn'
+              ? 'সহায়ক ইসলামী টুলস'
+              : lang === 'ar'
+              ? 'أدوات إسلامية مساعدة'
+              : 'Supplementary Islamic Tools'}
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5">
+            {lang === 'bn'
+              ? 'নামাজ, রমজান, তাসবিহ, যাকাত ও দোয়া'
+              : lang === 'ar'
+              ? 'الصلاة ورمضان والتسبيح والزكاة والأدعية'
+              : 'Prayer, Ramadan, Tasbih, Zakat & Duas'}
+          </h1>
+          <p className="text-xs text-[var(--qm-ink-muted)] mt-1">
+            {lang === 'bn'
+              ? 'বাংলাদেশের ৬৪ জেলা ও আন্তর্জাতিক শহরের সঠিক সময়সূচী। আপনার ডিভাইসেই হিসাব করা হয়।'
+              : lang === 'ar'
+              ? 'مواقيت دقيقة لـ ٦٤ منطقة في بنغلاديش ومدن عالمية — تُحسب محلياً على جهازك.'
+              : 'Accurate local calculations for all 64 Bangladesh districts & world cities — computed privately on your device.'}
+          </p>
+        </div>
       </div>
 
-      {/* Location & Calculation Controls */}
+      {/* Sub-navigation Tabs */}
+      <nav
+        className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--qm-surface-alt)] w-fit max-w-full overflow-x-auto"
+        aria-label="Islamic tools sections"
+      >
+        {(
+          [
+            ['prayer', lang === 'bn' ? 'নামাজ ও কিবলা' : lang === 'ar' ? 'الصلاة والقبلة' : 'Prayer & Qibla', Compass],
+            ['ramadan', lang === 'bn' ? 'রমজান সূচি' : lang === 'ar' ? 'رمضان' : 'Ramadan', MoonStar],
+            ['tasbih', lang === 'bn' ? 'তাসবিহ' : lang === 'ar' ? 'التسبيح' : 'Tasbih', Timer],
+            ['zakat', lang === 'bn' ? 'যাকাত' : lang === 'ar' ? 'الزكاة' : 'Zakat', Calculator],
+            ['duas', lang === 'bn' ? 'দোয়া ও জিকির' : lang === 'ar' ? 'الأدعية' : 'Duas', HandHeart],
+          ] as const
+        ).map(([id, lbl, Icon]) => {
+          const active = toolsSubTab === id;
+          return (
+            <button
+              key={id}
+              onClick={() => setToolsSubTab(id)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[var(--qm-surface)] text-[var(--qm-primary)] shadow-sm'
+                  : 'text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {lbl}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Location & Calculation Controls (shown on Prayer & Ramadan tabs) */}
+      {(toolsSubTab === 'prayer' || toolsSubTab === 'ramadan') && (
       <section className="rounded-2xl qm-card p-5 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
         <div>
           <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
-            {lang === 'bn' ? 'শহর / অবস্থান' : lang === 'ar' ? 'المدينة / الموقع' : 'City / Location'}
+            {lang === 'bn'
+              ? 'জেলা / শহর (৬৪ জেলা)'
+              : lang === 'ar'
+              ? 'المنطقة / المدينة (٦٤ منطقة)'
+              : 'District / City (64 BD Districts)'}
           </label>
           <div className="flex gap-2">
             <select
@@ -210,11 +298,27 @@ export const ToolsView: React.FC = () => {
                   {settings.prayerLocation.name}
                 </option>
               )}
-              {PRESET_CITIES.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {localizeCityName(c.name, lang)}
-                </option>
+              {BD_DIVISIONS.map((div) => (
+                <optgroup
+                  key={div.id}
+                  label={lang === 'bn' ? div.bn : lang === 'ar' ? div.ar : div.en}
+                >
+                  {BANGLADESH_DISTRICTS.filter((d) => d.division === div.id).map((d) => (
+                    <option key={d.name} value={d.name}>
+                      {lang === 'bn' ? d.nameBn : lang === 'ar' ? d.nameAr : d.name}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
+              <optgroup
+                label={lang === 'bn' ? 'আন্তর্জাতিক শহর' : lang === 'ar' ? 'مدن عالمية' : 'International Cities'}
+              >
+                {INTERNATIONAL_CITIES.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {localizeCityName(c.name, lang)}
+                  </option>
+                ))}
+              </optgroup>
             </select>
             <button
               onClick={requestGPS}
@@ -223,7 +327,7 @@ export const ToolsView: React.FC = () => {
               title="Use GPS location"
             >
               <LocateFixed className="w-3.5 h-3.5" />
-              {locLoading ? '…' : lang === 'bn' ? 'জিপিএস' : 'GPS'}
+              {locLoading ? '…' : lang === 'bn' ? 'জিপিএস' : lang === 'ar' ? 'موقع' : 'GPS'}
             </button>
           </div>
         </div>
@@ -271,7 +375,15 @@ export const ToolsView: React.FC = () => {
           </div>
         </div>
       </section>
+      )}
 
+      {toolsSubTab === 'ramadan' && <RamadanTimetableCard />}
+      {toolsSubTab === 'tasbih' && <TasbihCard />}
+      {toolsSubTab === 'zakat' && <ZakatCalculatorCard />}
+      {toolsSubTab === 'duas' && <DuasCollectionCard />}
+
+      {toolsSubTab === 'prayer' && (
+      <>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Prayer Times Card */}
         <section className="lg:col-span-6 rounded-2xl qm-card p-6 flex flex-col justify-between space-y-5">
@@ -682,6 +794,8 @@ export const ToolsView: React.FC = () => {
           )}
         </div>
       </section>
+      </>
+      )}
     </div>
   );
 };

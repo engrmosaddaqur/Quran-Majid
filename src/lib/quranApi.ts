@@ -162,7 +162,7 @@ export async function fetchSurahAyahs(
   if (bnMeta.source === 'qurancom') qcomTranslationIds.push(Number(bnMeta.code));
   if (enMeta.source === 'qurancom') qcomTranslationIds.push(Number(enMeta.code));
 
-  const qcomUrl = `${QCOM_BASE}/verses/by_chapter/${surahId}?fields=text_uthmani,text_indopak_nastaleeq,text_indopak,juz_number,hizb_number,ruku_number,page_number,sajdah_number&translations=${qcomTranslationIds.join(',')}&per_page=300`;
+  const qcomUrl = `${QCOM_BASE}/verses/by_chapter/${surahId}?fields=text_uthmani,text_uthmani_tajweed,text_indopak_nastaleeq,text_indopak,juz_number,hizb_number,ruku_number,page_number,sajdah_number&translations=${qcomTranslationIds.join(',')}&per_page=300`;
 
   const promises: [
     Promise<Response>,
@@ -219,6 +219,7 @@ export async function fetchSurahAyahs(
       verseKey: String(v.verse_key || `${surahId}:${ayahNumber}`),
       textUthmani: String(v.text_uthmani || ''),
       textIndopak: cleanIndoPakArabic(String(v.text_indopak_nastaleeq || v.text_indopak || v.text_uthmani || '')),
+      textTajweed: v.text_uthmani_tajweed ? String(v.text_uthmani_tajweed) : undefined,
       translationBn,
       translationEn,
       transliterationEn: stripHtmlTags(tr?.text || ''),
@@ -569,6 +570,18 @@ export async function runIntegrityVerification(
   const alignmentErrors: string[] = [];
   const surahMap = new Map(surahs.map((s) => [s.id, s]));
 
+  for (const s of surahs) {
+    if (s.id === 9 && s.bismillahPre) {
+      alignmentErrors.push('Surah 9 (At-Tawbah) should not have bismillahPre=true');
+    }
+    if (s.id !== 9 && !s.bismillahPre) {
+      alignmentErrors.push(`Surah ${s.id} is missing bismillahPre=true`);
+    }
+    if (s.id === 1 && s.versesCount !== 7) {
+      alignmentErrors.push(`Surah 1 (Al-Fatihah): expected 7 verses, found ${s.versesCount}`);
+    }
+  }
+
   for (const rec of cachedSurahs) {
     const meta = surahMap.get(rec.surahId);
     if (meta && rec.ayahs.length !== meta.versesCount) {
@@ -649,6 +662,55 @@ export async function getCachedAudioUrls(): Promise<string[]> {
     return keys.map((k) => k.url);
   } catch {
     return [];
+  }
+}
+
+export async function removeCachedAudioForSurah(
+  surahId: number,
+  reciterId: number
+): Promise<boolean> {
+  try {
+    const map = getCachedAudioMap();
+    const key = `${reciterId}:${surahId}`;
+    const url = map[key];
+    const cache = await caches.open('quran-majid-audio-v1');
+    if (url) await cache.delete(url);
+    delete map[key];
+    localStorage.setItem(AUDIO_CACHE_MAP_KEY, JSON.stringify(map));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function clearAllCachedAudio(): Promise<void> {
+  try {
+    await caches.delete('quran-majid-audio-v1');
+    localStorage.removeItem(AUDIO_CACHE_MAP_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export async function estimateCachedAudioMB(): Promise<number> {
+  try {
+    const cache = await caches.open('quran-majid-audio-v1');
+    const keys = await cache.keys();
+    let bytes = 0;
+    for (const req of keys) {
+      const res = await cache.match(req);
+      if (res) {
+        const len = res.headers.get('content-length');
+        if (len) bytes += Number(len);
+        else {
+          const buf = await res.clone().arrayBuffer();
+          bytes += buf.byteLength;
+        }
+      }
+    }
+    return Math.round((bytes / (1024 * 1024)) * 100) / 100;
+  } catch {
+    return 0;
   }
 }
 

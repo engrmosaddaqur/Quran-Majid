@@ -55,6 +55,7 @@ export interface AyahData {
   verseKey: string; // e.g., "1:1"
   textUthmani: string;
   textIndopak?: string;
+  textTajweed?: string;
   translationBn: string;
   translationEn: string;
   transliterationEn: string;
@@ -251,6 +252,8 @@ export interface AppSettings {
   languageMode: LanguageDisplayMode;
   showTransliteration: boolean;
   showInlineWordByWord: boolean;
+  showTajweed: boolean;
+  hifzTestMode: boolean;
   readerLayout: ReaderLayoutMode;
   bnEditionId: string;
   enEditionId: string;
@@ -261,6 +264,8 @@ export interface AppSettings {
   wakeLockEnabled: boolean;
   remindersEnabled: boolean;
   reminderTime: string; // HH:mm
+  prayerAlertsEnabled: boolean;
+  sehriIftarAlertsEnabled: boolean;
   prayerMethod: PrayerCalcMethod;
   asrSchool: AsrSchool;
   prayerLocation: PrayerLocation;

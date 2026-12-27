@@ -1,4 +1,5 @@
 import type { AsrSchool, PrayerCalcMethod } from '../types/quran';
+import { BD_DISTRICT_BY_NAME } from './bangladeshDistricts';
 
 const KAABA_LAT = 21.422487;
 const KAABA_LNG = 39.826206;
@@ -109,15 +110,9 @@ export function localizePrayerDesc(key: string, lang: 'en' | 'bn' | 'ar', isHana
 
 export function localizeCityName(name: string, lang: 'en' | 'bn' | 'ar'): string {
   if (lang === 'en') return name;
+  const dist = BD_DISTRICT_BY_NAME[name];
+  if (dist) return lang === 'bn' ? dist.nameBn : dist.nameAr;
   const bn: Record<string, string> = {
-    'Dhaka, Bangladesh': 'ঢাকা, বাংলাদেশ',
-    'Chattogram, Bangladesh': 'চট্টগ্রাম, বাংলাদেশ',
-    'Sylhet, Bangladesh': 'সিলেট, বাংলাদেশ',
-    'Rajshahi, Bangladesh': 'রাজশাহী, বাংলাদেশ',
-    'Khulna, Bangladesh': 'খুলনা, বাংলাদেশ',
-    'Barishal, Bangladesh': 'বরিশাল, বাংলাদেশ',
-    'Rangpur, Bangladesh': 'রংপুর, বাংলাদেশ',
-    'Mymensingh, Bangladesh': 'ময়মনসিংহ, বাংলাদেশ',
     'Makkah, Saudi Arabia': 'মক্কা, সৌদি আরব',
     'Madinah, Saudi Arabia': 'মদিনা, সৌদি আরব',
     'Kolkata, India': 'কলকাতা, ভারত',
@@ -128,14 +123,6 @@ export function localizeCityName(name: string, lang: 'en' | 'bn' | 'ar'): string
     'Cairo, Egypt': 'কায়রো, মিশর',
   };
   const ar: Record<string, string> = {
-    'Dhaka, Bangladesh': 'دكا، بنغلاديش',
-    'Chattogram, Bangladesh': 'شيتاغونغ، بنغلاديش',
-    'Sylhet, Bangladesh': 'سيلهيت، بنغلاديش',
-    'Rajshahi, Bangladesh': 'راجشاهي، بنغلاديش',
-    'Khulna, Bangladesh': 'خولنا، بنغلاديش',
-    'Barishal, Bangladesh': 'باريشال، بنغلاديش',
-    'Rangpur, Bangladesh': 'رانجبور، بنغلاديش',
-    'Mymensingh, Bangladesh': 'ميمينسينغ، بنغلاديش',
     'Makkah, Saudi Arabia': 'مكة المكرمة، السعودية',
     'Madinah, Saudi Arabia': 'المدينة المنورة، السعودية',
     'Kolkata, India': 'كولكاتا، الهند',
@@ -659,3 +646,136 @@ export function formatMinutesDelta(mins: number, lang: 'en' | 'bn' | 'ar' = 'en'
   if (h <= 0) return `${m}m`;
   return `${h}h ${m}m`;
 }
+
+export function formatCountdownHMS(totalSeconds: number, lang: 'en' | 'bn' | 'ar' = 'en'): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(clamped / 3600);
+  const m = Math.floor((clamped % 3600) / 60);
+  const s = clamped % 60;
+  const raw = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  if (lang === 'bn') return toBnDigits(raw);
+  if (lang === 'ar') return toArDigits(raw);
+  return raw;
+}
+
+export function getNextFastEvent(
+  now: Date,
+  schedule: PrayerSchedule,
+  timezoneOffsetHours?: number
+): { kind: 'Sehri' | 'Iftar'; time: string; remainingSeconds: number } {
+  const tz =
+    typeof timezoneOffsetHours === 'number'
+      ? timezoneOffsetHours
+      : -now.getTimezoneOffset() / 60;
+  const cityNow = new Date(now.getTime() + tz * 3600_000);
+  const nowSec =
+    cityNow.getUTCHours() * 3600 + cityNow.getUTCMinutes() * 60 + cityNow.getUTCSeconds();
+
+  const parseToSec = (t: string) => {
+    const m = t.match(/(\d{1,2}):(\d{2})/);
+    if (!m) return 0;
+    let h = Number(m[1]);
+    const min = Number(m[2]);
+    if (/pm/i.test(t) && h !== 12) h += 12;
+    if (/am/i.test(t) && h === 12) h = 0;
+    return h * 3600 + min * 60;
+  };
+
+  const sehriSec = parseToSec(schedule.sehriEnd);
+  const iftarSec = parseToSec(schedule.iftar);
+
+  if (nowSec < sehriSec) {
+    return { kind: 'Sehri', time: schedule.sehriEnd, remainingSeconds: sehriSec - nowSec };
+  }
+  if (nowSec < iftarSec) {
+    return { kind: 'Iftar', time: schedule.iftar, remainingSeconds: iftarSec - nowSec };
+  }
+  return {
+    kind: 'Sehri',
+    time: schedule.sehriEnd,
+    remainingSeconds: 86400 - nowSec + sehriSec,
+  };
+}
+
+export interface RamadanDayRow {
+  ramadanDay: number;
+  date: Date;
+  isToday: boolean;
+  sehriEnd: string;
+  fajr: string;
+  iftar: string;
+  dhuhr: string;
+  asr: string;
+  isha: string;
+  hijriYear: number;
+}
+
+/**
+ * Finds the current or next Ramadan 1st date under the active Hijri adjustment
+ * and generates a 30-day Sehri / Fajr / Iftar timetable for the chosen coordinates.
+ */
+export function calculateRamadanTimetable(
+  referenceDate: Date,
+  lat: number,
+  lng: number,
+  methodId: PrayerCalcMethod,
+  asrSchool: AsrSchool,
+  timezoneOffsetHours?: number,
+  adjustmentDays = 0
+): { hijriYear: number; isCurrentlyRamadan: boolean; days: RamadanDayRow[] } {
+  // Scan forward up to 380 days (or rewind if currently in Ramadan)
+  const baseNoon = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate(),
+    12,
+    0,
+    0
+  );
+  const todayParts = getNumericHijriParts(baseNoon, adjustmentDays);
+  let startDate = new Date(baseNoon);
+  let isCurrentlyRamadan = false;
+
+  if (todayParts.month === 9) {
+    isCurrentlyRamadan = true;
+    startDate.setDate(startDate.getDate() - (todayParts.day - 1));
+  } else {
+    for (let i = 1; i <= 380; i++) {
+      const probe = new Date(baseNoon);
+      probe.setDate(probe.getDate() + i);
+      const p = getNumericHijriParts(probe, adjustmentDays);
+      if (p.month === 9 && p.day === 1) {
+        startDate = probe;
+        break;
+      }
+    }
+  }
+
+  const targetYear = getNumericHijriParts(startDate, adjustmentDays).year;
+  const days: RamadanDayRow[] = [];
+
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(startDate);
+    d.setDate(d.getDate() + i);
+    const sched = calculatePrayerTimes(d, lat, lng, methodId, asrSchool, timezoneOffsetHours);
+    const isToday =
+      d.getFullYear() === referenceDate.getFullYear() &&
+      d.getMonth() === referenceDate.getMonth() &&
+      d.getDate() === referenceDate.getDate();
+    days.push({
+      ramadanDay: i + 1,
+      date: d,
+      isToday,
+      sehriEnd: sched.sehriEnd,
+      fajr: sched.fajr,
+      iftar: sched.iftar,
+      dhuhr: sched.dhuhr,
+      asr: sched.asr,
+      isha: sched.isha,
+      hijriYear: targetYear,
+    });
+  }
+
+  return { hijriYear: targetYear, isCurrentlyRamadan, days };
+}
+

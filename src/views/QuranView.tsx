@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Eye,
+  EyeOff,
   GraduationCap,
   Highlighter,
   List,
@@ -62,6 +64,7 @@ import {
   SurahHeaderCartouche,
   SurahNumberEmblem,
 } from '../components/Ornaments';
+import { TajweedLegend, TajweedText } from '../components/TajweedText';
 
 export const QuranView: React.FC = () => {
   const {
@@ -118,6 +121,7 @@ export const QuranView: React.FC = () => {
   const [noteModalAyah, setNoteModalAyah] = useState<AyahData | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
   const [mushafSelectedAyah, setMushafSelectedAyah] = useState<AyahData | null>(null);
+  const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
 
   const [scrollProgress, setScrollProgress] = useState(0);
 
@@ -915,6 +919,39 @@ export const QuranView: React.FC = () => {
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
+                  checked={settings.showTajweed}
+                  onChange={(e) => updateSettings({ showTajweed: e.target.checked })}
+                  className="accent-[var(--qm-primary)] w-4 h-4"
+                />
+                <span>
+                  {lang === 'bn'
+                    ? 'তাজভীদ রঙিন আরবি (উসমানী)'
+                    : lang === 'ar'
+                    ? 'ألوان التجويد (عثماني)'
+                    : 'Tajweed Color Script (Uthmani)'}
+                </span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.hifzTestMode}
+                  onChange={(e) => {
+                    setRevealedKeys({});
+                    updateSettings({ hifzTestMode: e.target.checked });
+                  }}
+                  className="accent-[var(--qm-primary)] w-4 h-4"
+                />
+                <span>
+                  {lang === 'bn'
+                    ? 'হিফজ সেলফ-টেস্ট (লুকান/দেখুন)'
+                    : lang === 'ar'
+                    ? 'اختبار الحفظ (إخفاء/إظهار)'
+                    : 'Hifz Self-Test (Hide/Reveal)'}
+                </span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
                   checked={settings.wakeLockEnabled}
                   onChange={(e) => updateSettings({ wakeLockEnabled: e.target.checked })}
                   className="accent-[var(--qm-primary)] w-4 h-4"
@@ -973,6 +1010,35 @@ export const QuranView: React.FC = () => {
           !error &&
           settings.readerLayout !== 'page' &&
           activeSurah?.bismillahPre && <BismillahBanner font={settings.arabicFont} />}
+
+        {/* Tajweed Color Legend & Hifz Self-Test Bar */}
+        {!loading &&
+          !error &&
+          settings.readerLayout === 'verse' &&
+          (settings.showTajweed || settings.hifzTestMode) && (
+            <div className="rounded-xl border border-[var(--qm-border)] bg-[var(--qm-surface-alt)]/70 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+              {settings.showTajweed ? (
+                <TajweedLegend lang={lang} />
+              ) : (
+                <span className="text-xs text-[var(--qm-ink-muted)]">
+                  {lang === 'bn'
+                    ? 'হিফজ সেলফ-টেস্ট চালু: প্রতিটি আয়াতে ট্যাপ করে দেখুন।'
+                    : lang === 'ar'
+                    ? 'وضع اختبار الحفظ مفعّل: انقر على كل آية لإظهارها.'
+                    : 'Hifz Self-Test active: tap each verse to reveal Arabic & meaning.'}
+                </span>
+              )}
+              {settings.hifzTestMode && (
+                <button
+                  onClick={() => setRevealedKeys({})}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--qm-primary)] hover:underline cursor-pointer"
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                  {lang === 'bn' ? 'সব লুকান' : lang === 'ar' ? 'إخفاء الكل' : 'Hide All'}
+                </button>
+              )}
+            </div>
+          )}
 
         {/* Pronunciation Disclaimer */}
         {!loading &&
@@ -1485,108 +1551,154 @@ export const QuranView: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Arabic Uthmani Text (or Inline Word-by-Word) */}
-                  {settings.showInlineWordByWord && words.length > 0 ? (
-                    <div className="flex flex-wrap gap-2 justify-start mb-4" dir="rtl">
-                      {words
-                        .filter((w) => w.charType === 'word')
-                        .map((w) => (
-                          <button
-                            key={w.id}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              playWordAudio(w.audioUrl);
-                            }}
-                            className="px-2.5 py-2 rounded-lg border border-[var(--qm-border)] hover:border-[var(--qm-primary)] hover:bg-[var(--qm-primary-soft)] transition-colors text-center cursor-pointer"
-                            title="Tap to hear word"
-                          >
-                            <span className={`block ${arabicFontClass} text-2xl text-[var(--qm-ink)] leading-relaxed`}>
-                              {w.textUthmani}
-                            </span>
-                            {showBn && (
-                              <span className="block font-bengali text-[11px] text-[var(--qm-ink)] mt-0.5" dir="ltr">
-                                {w.meaningBn}
-                              </span>
-                            )}
-                            {showEn && (
-                              <span className="block text-[10px] text-[var(--qm-ink-muted)]" dir="ltr">
-                                {w.meaningEn}
-                              </span>
-                            )}
-                          </button>
-                        ))}
-                    </div>
-                  ) : (
-                    <p
-                      className={`arabic-text ${arabicFontClass} ${
-                        isOpeningBismillah ? 'text-center' : 'text-right'
-                      } text-[var(--qm-ink)] leading-[2.35] mb-4`}
-                      style={{ fontSize: `${settings.arabicFontSize}px` }}
-                      lang="ar"
+                  {/* Arabic Uthmani Text (or Inline Word-by-Word / Tajweed / Hifz Self-Test) */}
+                  {settings.hifzTestMode && !isOpeningBismillah && !revealedKeys[ayah.verseKey] ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setRevealedKeys((prev) => ({ ...prev, [ayah.verseKey]: true }));
+                      }}
+                      className="w-full my-2 py-8 px-4 rounded-xl border border-dashed border-[var(--qm-border-strong)] bg-[var(--qm-surface-alt)]/55 hover:bg-[var(--qm-primary-soft)]/50 flex flex-col items-center justify-center gap-2 text-[var(--qm-ink-muted)] hover:text-[var(--qm-primary)] transition-colors cursor-pointer"
                     >
-                      {(() => {
-                        const split67 = dispInfo.isCombined67
-                          ? splitFatihahLastAyahForMushaf(displayArabic)
-                          : null;
-                        if (split67 && settings.arabicFont === 'indopak') {
-                          return (
-                            <>
-                              {split67[0]}
-                              <IndopakAyahCircle number={6} />
-                              {split67[1]}
-                              <IndopakAyahCircle number={7} />
-                            </>
-                          );
-                        }
-                        return (
-                          <>
-                            {displayArabic}
-                            {settings.arabicFont === 'indopak' && !isOpeningBismillah && (
-                              <IndopakAyahCircle
-                                number={dispInfo.shortNum}
-                                label={dispInfo.isCombined67 ? dispInfo.arabicLabel : undefined}
-                              />
-                            )}
-                          </>
-                        );
-                      })()}
-                    </p>
-                  )}
-
-                  {/* Bengali Pronunciation Guide (বাংলা উচ্চারণ) */}
-                  {settings.showTransliteration && bnPron.text && (
-                    <div className="mb-3 qm-pronunciation-box px-3.5 py-2.5">
-                      <p className="font-bengali text-[14px] text-[var(--qm-primary)] leading-relaxed">
-                        <span className="text-[11px] font-semibold tracking-wide text-[var(--qm-gold)] mr-1.5">
-                          উচ্চারণ:
-                        </span>
-                        {bnPron.text}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Bengali & English Translations */}
-                  {(showBn || showEn) && (
-                    <div className="space-y-3 pt-3 border-t border-[var(--qm-border)]/70">
-                      {showBn && ayah.translationBn && (
+                      <Eye className="w-5 h-5" />
+                      <span className="text-xs font-medium">
+                        {lang === 'bn'
+                          ? 'আয়াত ও অর্থ দেখতে ট্যাপ করুন'
+                          : lang === 'ar'
+                          ? 'انقر لإظهار الآية والمعنى'
+                          : 'Tap to reveal Arabic & translation'}
+                      </span>
+                    </button>
+                  ) : (
+                    <>
+                      {settings.showInlineWordByWord && words.length > 0 ? (
+                        <div className="flex flex-wrap gap-2 justify-start mb-4" dir="rtl">
+                          {words
+                            .filter((w) => w.charType === 'word')
+                            .map((w) => (
+                              <button
+                                key={w.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  playWordAudio(w.audioUrl);
+                                }}
+                                className="px-2.5 py-2 rounded-lg border border-[var(--qm-border)] hover:border-[var(--qm-primary)] hover:bg-[var(--qm-primary-soft)] transition-colors text-center cursor-pointer"
+                                title="Tap to hear word"
+                              >
+                                <span className={`block ${arabicFontClass} text-2xl text-[var(--qm-ink)] leading-relaxed`}>
+                                  {w.textUthmani}
+                                </span>
+                                {showBn && (
+                                  <span className="block font-bengali text-[11px] text-[var(--qm-ink)] mt-0.5" dir="ltr">
+                                    {w.meaningBn}
+                                  </span>
+                                )}
+                                {showEn && (
+                                  <span className="block text-[10px] text-[var(--qm-ink-muted)]" dir="ltr">
+                                    {w.meaningEn}
+                                  </span>
+                                )}
+                              </button>
+                            ))}
+                        </div>
+                      ) : settings.showTajweed && ayah.textTajweed ? (
                         <p
-                          className="font-bengali text-[var(--qm-ink)] leading-relaxed"
-                          style={{ fontSize: `${settings.bengaliFontSize}px` }}
-                          lang="bn"
+                          className={`arabic-text font-quran-uthmani ${
+                            isOpeningBismillah ? 'text-center' : 'text-right'
+                          } text-[var(--qm-ink)] leading-[2.35] mb-4`}
+                          style={{ fontSize: `${settings.arabicFontSize}px` }}
+                          lang="ar"
                         >
-                          {ayah.translationBn}
+                          <TajweedText markup={ayah.textTajweed} />
+                        </p>
+                      ) : (
+                        <p
+                          className={`arabic-text ${arabicFontClass} ${
+                            isOpeningBismillah ? 'text-center' : 'text-right'
+                          } text-[var(--qm-ink)] leading-[2.35] mb-4`}
+                          style={{ fontSize: `${settings.arabicFontSize}px` }}
+                          lang="ar"
+                        >
+                          {(() => {
+                            const split67 = dispInfo.isCombined67
+                              ? splitFatihahLastAyahForMushaf(displayArabic)
+                              : null;
+                            if (split67 && settings.arabicFont === 'indopak') {
+                              return (
+                                <>
+                                  {split67[0]}
+                                  <IndopakAyahCircle number={6} />
+                                  {split67[1]}
+                                  <IndopakAyahCircle number={7} />
+                                </>
+                              );
+                            }
+                            return (
+                              <>
+                                {displayArabic}
+                                {settings.arabicFont === 'indopak' && !isOpeningBismillah && (
+                                  <IndopakAyahCircle
+                                    number={dispInfo.shortNum}
+                                    label={dispInfo.isCombined67 ? dispInfo.arabicLabel : undefined}
+                                  />
+                                )}
+                              </>
+                            );
+                          })()}
                         </p>
                       )}
-                      {showEn && ayah.translationEn && (
-                        <p
-                          className="text-[var(--qm-ink-muted)] leading-relaxed"
-                          style={{ fontSize: `${settings.englishFontSize}px` }}
-                          lang="en"
-                        >
-                          {ayah.translationEn}
-                        </p>
+
+                      {/* Bengali Pronunciation Guide (বাংলা উচ্চারণ) */}
+                      {settings.showTransliteration && bnPron.text && (
+                        <div className="mb-3 qm-pronunciation-box px-3.5 py-2.5">
+                          <p className="font-bengali text-[14px] text-[var(--qm-primary)] leading-relaxed">
+                            <span className="text-[11px] font-semibold tracking-wide text-[var(--qm-gold)] mr-1.5">
+                              উচ্চারণ:
+                            </span>
+                            {bnPron.text}
+                          </p>
+                        </div>
                       )}
-                    </div>
+
+                      {/* Bengali & English Translations */}
+                      {(showBn || showEn) && (
+                        <div className="space-y-3 pt-3 border-t border-[var(--qm-border)]/70">
+                          {showBn && ayah.translationBn && (
+                            <p
+                              className="font-bengali text-[var(--qm-ink)] leading-relaxed"
+                              style={{ fontSize: `${settings.bengaliFontSize}px` }}
+                              lang="bn"
+                            >
+                              {ayah.translationBn}
+                            </p>
+                          )}
+                          {showEn && ayah.translationEn && (
+                            <p
+                              className="text-[var(--qm-ink-muted)] leading-relaxed"
+                              style={{ fontSize: `${settings.englishFontSize}px` }}
+                              lang="en"
+                            >
+                              {ayah.translationEn}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {settings.hifzTestMode && !isOpeningBismillah && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setRevealedKeys((prev) => ({ ...prev, [ayah.verseKey]: false }));
+                          }}
+                          className="mt-3 inline-flex items-center gap-1 text-[11px] text-[var(--qm-ink-muted)] hover:text-[var(--qm-primary)] cursor-pointer"
+                        >
+                          <EyeOff className="w-3 h-3" />
+                          {lang === 'bn' ? 'আবার লুকান' : lang === 'ar' ? 'إخفاء' : 'Hide again'}
+                        </button>
+                      )}
+                    </>
                   )}
 
                   {/* Saved Personal Note Preview */}
