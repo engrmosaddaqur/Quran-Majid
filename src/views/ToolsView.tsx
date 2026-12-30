@@ -2,11 +2,16 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calculator,
   CalendarDays,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   HandHeart,
   LocateFixed,
   MapPin,
   MoonStar,
+  Sparkles,
+  SunMoon,
   Timer,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -20,6 +25,7 @@ import {
   compassDirectionLabel,
   formatLocalizedNumber,
   formatMinutesDelta,
+  getBanglaDateFormatted,
   getHijriDateFormatted,
   getNumericHijriParts,
   localizeCityName,
@@ -39,6 +45,29 @@ import { RamadanTimetableCard } from '../components/tools/RamadanTimetableCard';
 import { TasbihCard } from '../components/tools/TasbihCard';
 import { ZakatCalculatorCard } from '../components/tools/ZakatCalculatorCard';
 import { DuasCollectionCard } from '../components/tools/DuasCollectionCard';
+import { AdhkarCard } from '../components/tools/AdhkarCard';
+import { AsmaUlHusnaCard } from '../components/tools/AsmaUlHusnaCard';
+import { HabitTrackerCard } from '../components/tools/HabitTrackerCard';
+
+interface IslamicOccasion {
+  month: number;
+  day: number;
+  labelEn: string;
+  labelBn: string;
+  labelAr: string;
+}
+
+const ISLAMIC_OCCASIONS: IslamicOccasion[] = [
+  { month: 1, day: 1, labelEn: 'Islamic New Year (1 Muharram)', labelBn: 'হিজরি নববর্ষ (১ মুহাররম)', labelAr: 'رأس السنة الهجرية' },
+  { month: 1, day: 10, labelEn: 'Day of Ashura (10 Muharram)', labelBn: 'পবিত্র আশুরা (১০ মুহাররম)', labelAr: 'يوم عاشوراء' },
+  { month: 3, day: 12, labelEn: '12 Rabi al-Awwal', labelBn: '১২ রবিউল আউয়াল', labelAr: '١٢ ربيع الأول' },
+  { month: 8, day: 15, labelEn: '15 Shaban (Nisf Shaban)', labelBn: '১৫ শাবান (শবে বরাত)', labelAr: 'ليلة النصف من شعبان' },
+  { month: 9, day: 1, labelEn: 'First Day of Ramadan', labelBn: 'পবিত্র রমজান শুরু', labelAr: 'بداية شهر رمضان' },
+  { month: 9, day: 27, labelEn: '27th Ramadan (Odd night)', labelBn: '২৭ রমজান (শবে কদরের সম্ভাব্য রাত)', labelAr: 'ليلة ٢٧ رمضان' },
+  { month: 10, day: 1, labelEn: 'Eid ul-Fitr', labelBn: 'ঈদুল ফিতর', labelAr: 'عيد الفطر' },
+  { month: 12, day: 9, labelEn: 'Day of Arafah (9 Dhul Hijjah)', labelBn: 'আরাফার দিন (৯ জিলহজ)', labelAr: 'يوم عرفة' },
+  { month: 12, day: 10, labelEn: 'Eid ul-Adha', labelBn: 'ঈদুল আযহা', labelAr: 'عيد الأضحى' },
+];
 
 export const ToolsView: React.FC = () => {
   const { settings, updateSettings, showToast, toolsSubTab, setToolsSubTab } = useApp();
@@ -47,11 +76,17 @@ export const ToolsView: React.FC = () => {
   const [locLoading, setLocLoading] = useState(false);
   const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
   const [compassActive, setCompassActive] = useState(false);
+  const [calendarMonthOffset, setCalendarMonthOffset] = useState(0);
+  const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
 
   const now = useMemo(() => new Date(), []);
   const hijri = useMemo(
     () => getHijriDateFormatted(now, settings.uiLanguage, settings.hijriAdjustmentDays),
     [now, settings.uiLanguage, settings.hijriAdjustmentDays]
+  );
+  const banglaToday = useMemo(
+    () => getBanglaDateFormatted(now, settings.uiLanguage),
+    [now, settings.uiLanguage]
   );
 
   const schedule = useMemo(
@@ -76,30 +111,75 @@ export const ToolsView: React.FC = () => {
     [settings.prayerLocation]
   );
 
-  // Build current Gregorian month paired with Hijri day
+  // Build selected Gregorian month paired with Hijri day, Bangla date, Sunnah fasts, and occasions
   const calendarDays = useMemo(() => {
-    const year = now.getFullYear();
-    const month = now.getMonth();
+    const viewDate = new Date(now.getFullYear(), now.getMonth() + calendarMonthOffset, 1);
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth();
     const firstDay = new Date(year, month, 1).getDay();
     const totalDays = new Date(year, month + 1, 0).getDate();
-    const cells: Array<{ gDay: number; hDay: string; isToday: boolean } | null> = [];
+    const cells: Array<{
+      iso: string;
+      date: Date;
+      gDay: number;
+      hDay: string;
+      hNum: number;
+      hMonth: number;
+      bDay: string;
+      isToday: boolean;
+      isWhiteDay: boolean;
+      isSunnahFast: boolean;
+      occasion?: IslamicOccasion;
+    } | null> = [];
     for (let i = 0; i < firstDay; i++) cells.push(null);
     for (let d = 1; d <= totalDays; d++) {
       const date = new Date(year, month, d);
-      const { day: hNum } = getNumericHijriParts(date, settings.hijriAdjustmentDays);
+      const { day: hNum, month: hMonth } = getNumericHijriParts(date, settings.hijriAdjustmentDays);
       const hDay =
         settings.uiLanguage === 'bn'
           ? toBnDigits(hNum)
           : settings.uiLanguage === 'ar'
           ? toArDigits(hNum)
           : String(hNum);
-      cells.push({ gDay: d, hDay, isToday: d === now.getDate() });
+      const bParts = getBanglaDateFormatted(date, settings.uiLanguage);
+      const bDay = `${bParts.day} ${bParts.month}`;
+      const dow = date.getDay();
+      const isToday =
+        d === now.getDate() && month === now.getMonth() && year === now.getFullYear();
+      const isWhiteDay = hNum === 13 || hNum === 14 || hNum === 15;
+      const isSunnahFast = dow === 1 || dow === 4;
+      const occasion = ISLAMIC_OCCASIONS.find((o) => o.month === hMonth && o.day === hNum);
+      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      cells.push({
+        iso,
+        date,
+        gDay: d,
+        hDay,
+        hNum,
+        hMonth,
+        bDay,
+        isToday,
+        isWhiteDay,
+        isSunnahFast,
+        occasion,
+      });
     }
+    const monthTitle =
+      lang === 'bn'
+        ? viewDate.toLocaleDateString('bn-BD', { month: 'long', year: 'numeric' })
+        : lang === 'ar'
+        ? viewDate.toLocaleDateString('ar-SA', { month: 'long', year: 'numeric' })
+        : viewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     return {
-      monthTitle: localizeGregorianDate(new Date(year, month, 1), lang, false),
+      monthTitle,
       cells,
     };
-  }, [now, lang, settings.hijriAdjustmentDays]);
+  }, [now, calendarMonthOffset, lang, settings.hijriAdjustmentDays, settings.uiLanguage]);
+
+  const selectedCell = useMemo(() => {
+    if (!selectedDayIso) return null;
+    return calendarDays.cells.find((c) => c?.iso === selectedDayIso) || null;
+  }, [calendarDays.cells, selectedDayIso]);
 
   const requestGPS = () => {
     if (!navigator.geolocation) {
@@ -251,6 +331,9 @@ export const ToolsView: React.FC = () => {
             ['prayer', lang === 'bn' ? 'নামাজ ও কিবলা' : lang === 'ar' ? 'الصلاة والقبلة' : 'Prayer & Qibla', Compass],
             ['ramadan', lang === 'bn' ? 'রমজান সূচি' : lang === 'ar' ? 'رمضان' : 'Ramadan', MoonStar],
             ['tasbih', lang === 'bn' ? 'তাসবিহ' : lang === 'ar' ? 'التسبيح' : 'Tasbih', Timer],
+            ['adhkar', lang === 'bn' ? 'সকাল-সন্ধ্যা আযকার' : lang === 'ar' ? 'الأذكار' : 'Adhkar', SunMoon],
+            ['habits', lang === 'bn' ? 'দৈনিক আমল' : lang === 'ar' ? 'المتابعة اليومية' : 'Habits', CheckSquare],
+            ['asma', lang === 'bn' ? '৯৯ নাম' : lang === 'ar' ? 'الأسماء الحسنى' : '99 Names', Sparkles],
             ['zakat', lang === 'bn' ? 'যাকাত' : lang === 'ar' ? 'الزكاة' : 'Zakat', Calculator],
             ['duas', lang === 'bn' ? 'দোয়া ও জিকির' : lang === 'ar' ? 'الأدعية' : 'Duas', HandHeart],
           ] as const
@@ -379,6 +462,9 @@ export const ToolsView: React.FC = () => {
 
       {toolsSubTab === 'ramadan' && <RamadanTimetableCard />}
       {toolsSubTab === 'tasbih' && <TasbihCard />}
+      {toolsSubTab === 'adhkar' && <AdhkarCard />}
+      {toolsSubTab === 'habits' && <HabitTrackerCard />}
+      {toolsSubTab === 'asma' && <AsmaUlHusnaCard />}
       {toolsSubTab === 'zakat' && <ZakatCalculatorCard />}
       {toolsSubTab === 'duas' && <DuasCollectionCard />}
 
@@ -695,9 +781,9 @@ export const ToolsView: React.FC = () => {
         </section>
       </div>
 
-      {/* Hijri Calendar Grid */}
+      {/* Interactive Monthly Hijri / Bangla / Gregorian Calendar */}
       <section className="rounded-2xl qm-card p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)] inline-flex items-center gap-2">
               <CalendarDays className="w-5 h-5 text-[var(--qm-primary)]" />
@@ -726,39 +812,99 @@ export const ToolsView: React.FC = () => {
                 : `Adjusted ${settings.hijriAdjustmentDays > 0 ? '+' : ''}${settings.hijriAdjustmentDays}d`}
               )
             </p>
+            <p className="text-xs font-bengali text-[var(--qm-primary)] font-medium mt-0.5">
+              {lang === 'bn' ? 'বাংলা তারিখ:' : lang === 'ar' ? 'التاريخ البنغالي:' : 'Bangla date:'}{' '}
+              {banglaToday.formatted}
+            </p>
           </div>
-          <label className="flex items-center gap-2 text-xs text-[var(--qm-ink-muted)]">
-            <span>{lang === 'bn' ? 'ক্যালেন্ডার সমন্বয়:' : lang === 'ar' ? 'تعديل الهجري:' : 'Hijri Adjustment:'}</span>
-            <select
-              value={settings.hijriAdjustmentDays}
-              onChange={(e) => updateSettings({ hijriAdjustmentDays: Number(e.target.value) })}
-              className="rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 text-xs text-[var(--qm-ink)]"
-            >
-              <option value={-2}>
-                {lang === 'bn' ? '-২ দিন' : lang === 'ar' ? '-٢ يوم' : '-2 days'}
-              </option>
-              <option value={-1}>
-                {lang === 'bn'
-                  ? '-১ দিন (বাংলাদেশ / ই.ফা.)'
-                  : lang === 'ar'
-                  ? '-١ يوم (بنغلاديش)'
-                  : '-1 day (Bangladesh / IFB)'}
-              </option>
-              <option value={0}>
-                {lang === 'bn'
-                  ? '০ দিন (সৌদি / উম্মুল কুরা)'
-                  : lang === 'ar'
-                  ? '٠ يوم (أم القرى)'
-                  : '0 days (Umm al-Qura)'}
-              </option>
-              <option value={1}>
-                {lang === 'bn' ? '+১ দিন' : lang === 'ar' ? '+١ يوم' : '+1 day'}
-              </option>
-              <option value={2}>
-                {lang === 'bn' ? '+২ দিন' : lang === 'ar' ? '+٢ يوم' : '+2 days'}
-              </option>
-            </select>
-          </label>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] overflow-hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  setCalendarMonthOffset((v) => v - 1);
+                  setSelectedDayIso(null);
+                }}
+                className="px-2.5 py-1.5 text-xs text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)] inline-flex items-center gap-0.5 cursor-pointer"
+                aria-label="Previous month"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{lang === 'bn' ? 'পূর্ববর্তী' : 'Prev'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCalendarMonthOffset(0);
+                  setSelectedDayIso(null);
+                }}
+                className="px-2.5 py-1.5 text-xs font-medium text-[var(--qm-primary)] border-x border-[var(--qm-border)] hover:bg-[var(--qm-primary-soft)] cursor-pointer"
+              >
+                {lang === 'bn' ? 'আজ' : lang === 'ar' ? 'اليوم' : 'Today'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCalendarMonthOffset((v) => v + 1);
+                  setSelectedDayIso(null);
+                }}
+                className="px-2.5 py-1.5 text-xs text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)] inline-flex items-center gap-0.5 cursor-pointer"
+                aria-label="Next month"
+              >
+                <span className="hidden sm:inline">{lang === 'bn' ? 'পরবর্তী' : 'Next'}</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <label className="flex items-center gap-1.5 text-xs text-[var(--qm-ink-muted)]">
+              <select
+                value={settings.hijriAdjustmentDays}
+                onChange={(e) => updateSettings({ hijriAdjustmentDays: Number(e.target.value) })}
+                aria-label="Hijri adjustment"
+                className="rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-bg)] px-2.5 py-1.5 text-xs text-[var(--qm-ink)]"
+              >
+                <option value={-2}>
+                  {lang === 'bn' ? '-২ দিন' : lang === 'ar' ? '-٢ يوم' : '-2 days'}
+                </option>
+                <option value={-1}>
+                  {lang === 'bn'
+                    ? '-১ দিন (বাংলাদেশ / ই.ফা.)'
+                    : lang === 'ar'
+                    ? '-١ يوم (بنغلاديش)'
+                    : '-1 day (Bangladesh / IFB)'}
+                </option>
+                <option value={0}>
+                  {lang === 'bn'
+                    ? '০ দিন (সৌদি / উম্মুল কুরা)'
+                    : lang === 'ar'
+                    ? '٠ يوم (أم القرى)'
+                    : '0 days (Umm al-Qura)'}
+                </option>
+                <option value={1}>
+                  {lang === 'bn' ? '+১ দিন' : lang === 'ar' ? '+١ يوم' : '+1 day'}
+                </option>
+                <option value={2}>
+                  {lang === 'bn' ? '+২ দিন' : lang === 'ar' ? '+٢ يوم' : '+2 days'}
+                </option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        {/* Legend */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--qm-ink-muted)]">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--qm-gold)]" />
+            {lang === 'bn' ? 'আইয়ামে বীয (১৩, ১৪, ১৫ হিজরি)' : lang === 'ar' ? 'الأيام البيض (١٣، ١٤، ١٥)' : 'Ayyam al-Beed (13/14/15 Hijri)'}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--qm-primary)]" />
+            {lang === 'bn' ? 'সোম/বৃহস্পতি সুন্নাত রোজা' : lang === 'ar' ? 'صيام الإثنين والخميس' : 'Mon/Thu Sunnah Fast'}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm bg-[var(--qm-gold-soft)] border border-[var(--qm-gold)]" />
+            {lang === 'bn' ? 'বিশেষ ইসলামী দিবস' : lang === 'ar' ? 'مناسبة إسلامية' : 'Islamic Occasion'}
+          </span>
         </div>
 
         <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium text-[var(--qm-ink-muted)]">
@@ -771,28 +917,99 @@ export const ToolsView: React.FC = () => {
         <div className="grid grid-cols-7 gap-1.5">
           {calendarDays.cells.map((cell, i) =>
             cell ? (
-              <div
-                key={i}
-                className={`rounded-lg py-2 px-1 text-center border tabular-nums ${
+              <button
+                key={cell.iso}
+                type="button"
+                onClick={() => setSelectedDayIso(cell.iso === selectedDayIso ? null : cell.iso)}
+                className={`rounded-lg py-2 px-1 text-center border tabular-nums transition-colors cursor-pointer relative ${
                   cell.isToday
                     ? 'border-[var(--qm-gold)] bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] shadow-sm ring-1 ring-[var(--qm-gold)]/50'
-                    : 'border-[var(--qm-border)] bg-[var(--qm-bg)]/60 text-[var(--qm-ink)]'
+                    : cell.iso === selectedDayIso
+                    ? 'border-[var(--qm-primary)] bg-[var(--qm-primary-soft)] text-[var(--qm-ink)]'
+                    : cell.occasion
+                    ? 'border-[var(--qm-gold)] bg-[var(--qm-gold-soft)]/55 text-[var(--qm-ink)]'
+                    : cell.isWhiteDay
+                    ? 'border-[var(--qm-gold-line)] bg-[var(--qm-surface-alt)]/70 text-[var(--qm-ink)]'
+                    : 'border-[var(--qm-border)] bg-[var(--qm-bg)]/60 text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)]/60'
                 }`}
               >
                 <p className="text-xs font-semibold leading-none">{formatNumber(cell.gDay, lang)}</p>
                 <p
                   className={`text-[10px] mt-1 leading-none ${
-                    cell.isToday ? 'opacity-90' : 'text-[var(--qm-gold)]'
+                    cell.isToday ? 'opacity-95' : 'text-[var(--qm-gold)]'
                   }`}
                 >
                   {cell.hDay}
                 </p>
-              </div>
+                <p
+                  className={`text-[9px] font-bengali mt-0.5 leading-tight truncate ${
+                    cell.isToday ? 'text-white/85' : 'text-[var(--qm-primary)]/85'
+                  }`}
+                  title={cell.bDay}
+                >
+                  {cell.bDay}
+                </p>
+                {(cell.isWhiteDay || cell.isSunnahFast) && (
+                  <span className="mt-1 flex items-center justify-center gap-0.5" aria-hidden="true">
+                    {cell.isWhiteDay && (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          cell.isToday ? 'bg-amber-200' : 'bg-[var(--qm-gold)]'
+                        }`}
+                      />
+                    )}
+                    {cell.isSunnahFast && (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          cell.isToday ? 'bg-white/85' : 'bg-[var(--qm-primary)]'
+                        }`}
+                      />
+                    )}
+                  </span>
+                )}
+              </button>
             ) : (
               <div key={i} />
             )
           )}
         </div>
+
+        {selectedCell && (
+          <div className="rounded-xl border border-[var(--qm-border-strong)] bg-[var(--qm-surface-alt)]/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="space-y-0.5">
+              <p className="font-semibold text-[var(--qm-ink)]">
+                {localizeGregorianDate(selectedCell.date, lang, true)} ·{' '}
+                <span className="text-[var(--qm-gold)]">
+                  {getHijriDateFormatted(selectedCell.date, lang, settings.hijriAdjustmentDays).formatted}
+                </span>
+              </p>
+              <p className="font-bengali text-[var(--qm-primary)]">
+                {getBanglaDateFormatted(selectedCell.date, lang).formatted}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              {selectedCell.occasion && (
+                <span className="px-2.5 py-1 rounded-md bg-[var(--qm-gold-soft)] border border-[var(--qm-gold)]/50 text-[var(--qm-ink)] font-medium">
+                  {lang === 'bn'
+                    ? selectedCell.occasion.labelBn
+                    : lang === 'ar'
+                    ? selectedCell.occasion.labelAr
+                    : selectedCell.occasion.labelEn}
+                </span>
+              )}
+              {selectedCell.isWhiteDay && (
+                <span className="px-2.5 py-1 rounded-md bg-[var(--qm-surface)] border border-[var(--qm-gold-line)] text-[var(--qm-gold)] font-medium">
+                  {lang === 'bn' ? 'আইয়ামে বীয (নফল রোজা)' : 'Ayyam al-Beed Fast'}
+                </span>
+              )}
+              {selectedCell.isSunnahFast && (
+                <span className="px-2.5 py-1 rounded-md bg-[var(--qm-primary-soft)] text-[var(--qm-primary)] font-medium">
+                  {lang === 'bn' ? 'সুন্নাত রোজা (সোম/বৃহস্পতি)' : 'Mon/Thu Sunnah Fast'}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
       </section>
       </>
       )}

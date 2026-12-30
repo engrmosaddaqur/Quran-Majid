@@ -30,6 +30,11 @@ import {
   requestNotificationPermission,
   type AlertPermissionState,
 } from '../lib/prayerAlerts';
+import {
+  isNativeAndroid,
+  requestNativeNotificationPermission,
+  syncNativePrayerNotifications,
+} from '../lib/nativeAlerts';
 import { localStore } from '../lib/storage';
 import type {
   ArabicFont,
@@ -38,6 +43,14 @@ import type {
   UILanguage,
 } from '../types/quran';
 import { PWAInstallButton } from '../components/PWAInstallButton';
+import { OfflineManagerCard } from '../components/OfflineManagerCard';
+import {
+  daysSinceLastBackup,
+  downloadNotesAndBookmarksMarkdown,
+  inspectBackupPayload,
+  markBackupCompleted,
+  type BackupPreviewSummary,
+} from '../lib/backupUtils';
 
 export const SettingsView: React.FC = () => {
   const {
@@ -48,6 +61,9 @@ export const SettingsView: React.FC = () => {
     importBnTranslit,
     clearBnTranslit,
     bnTranslitMap,
+    bookmarks,
+    folders,
+    notes,
     showToast,
     replaceAllUserData,
   } = useApp();
@@ -63,6 +79,12 @@ export const SettingsView: React.FC = () => {
   const [batchProgress, setBatchProgress] = useState('');
   const [integrity, setIntegrity] = useState<IntegrityReport | null>(null);
   const [checkingIntegrity, setCheckingIntegrity] = useState(false);
+  const [backupDaysAgo, setBackupDaysAgo] = useState<number | null>(() => daysSinceLastBackup());
+  const [pendingRestore, setPendingRestore] = useState<{
+    raw: string;
+    summary: BackupPreviewSummary;
+    fileName: string;
+  } | null>(null);
 
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const translitInputRef = useRef<HTMLInputElement | null>(null);
@@ -145,21 +167,41 @@ export const SettingsView: React.FC = () => {
     a.download = `quran-majid-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    markBackupCompleted();
+    setBackupDaysAgo(0);
     showToast(lang === 'bn' ? 'ব্যাকআপ JSON ফাইল হিসেবে সংরক্ষিত হয়েছে' : lang === 'ar' ? 'تم تصدير النسخة الاحتياطية' : 'Backup exported as JSON');
   };
 
   const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    const ok = localStore.importBackup(text);
-    if (ok) {
-      replaceAllUserData();
-      showToast(lang === 'bn' ? 'ব্যাকআপ সফলভাবে পুনরুদ্ধার করা হয়েছে' : lang === 'ar' ? 'تم استعادة النسخة الاحتياطية' : 'Backup restored successfully');
-    } else {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const summary = inspectBackupPayload(parsed);
+      if (!summary) {
+        showToast(lang === 'bn' ? 'অকার্যকর বা খালি ব্যাকআপ JSON ফাইল' : lang === 'ar' ? 'ملف نسخة احتياطية غير صالح' : 'Invalid or empty backup JSON file');
+      } else {
+        setPendingRestore({ raw: text, summary, fileName: file.name });
+      }
+    } catch {
       showToast(lang === 'bn' ? 'অকার্যকর ব্যাকআপ JSON ফাইল' : lang === 'ar' ? 'ملف نسخة احتياطية غير صالح' : 'Invalid backup JSON file');
     }
     e.target.value = '';
+  };
+
+  const confirmRestoreBackup = () => {
+    if (!pendingRestore) return;
+    const ok = localStore.importBackup(pendingRestore.raw);
+    setPendingRestore(null);
+    if (ok) {
+      replaceAllUserData();
+      markBackupCompleted();
+      setBackupDaysAgo(0);
+      showToast(lang === 'bn' ? 'ব্যাকআপ সফলভাবে পুনরুদ্ধার করা হয়েছে' : lang === 'ar' ? 'تم استعادة النسخة الاحتياطية' : 'Backup restored successfully');
+    } else {
+      showToast(lang === 'bn' ? 'ব্যাকআপ পুনরুদ্ধার করা যায়নি' : 'Failed to restore backup');
+    }
   };
 
   const handleImportTranslit = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -210,6 +252,37 @@ export const SettingsView: React.FC = () => {
         <h2 className="text-sm font-semibold text-[var(--qm-ink)]">
           {lang === 'bn' ? 'চেহারা ও ভাষা' : lang === 'ar' ? 'المظهر واللغة' : 'Appearance & Language'}
         </h2>
+
+        <div className="flex flex-wrap items-center gap-6 text-xs pt-1 border-b border-[var(--qm-border)] pb-4">
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(settings.highContrast)}
+              onChange={(e) => updateSettings({ highContrast: e.target.checked })}
+              className="accent-[var(--qm-primary)] w-4 h-4"
+            />
+            <span className="font-medium text-[var(--qm-ink)]">
+              {lang === 'bn' ? 'উচ্চ কনট্রাস্ট মোড (সহজ পাঠ)' : lang === 'ar' ? 'وضع التباين العالي' : 'High-Contrast Mode'}
+            </span>
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <span className="text-[var(--qm-ink-muted)]">
+              {lang === 'bn' ? 'লাইন ফাঁকা:' : lang === 'ar' ? 'تباعد الأسطر:' : 'Line spacing:'}
+            </span>
+            <input
+              type="range"
+              min={1}
+              max={1.5}
+              step={0.1}
+              value={settings.lineSpacingScale || 1}
+              onChange={(e) => updateSettings({ lineSpacingScale: Number(e.target.value) })}
+              className="qm-range w-24"
+            />
+            <span className="tabular-nums font-medium text-[var(--qm-ink)]">
+              {formatNumber((settings.lineSpacingScale || 1).toFixed(1), lang)}×
+            </span>
+          </label>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
@@ -392,8 +465,13 @@ export const SettingsView: React.FC = () => {
             {notifPerm !== 'granted' && notifPerm !== 'unsupported' && (
               <button
                 onClick={async () => {
-                  const res = await requestNotificationPermission();
+                  const res = isNativeAndroid()
+                    ? await requestNativeNotificationPermission()
+                    : await requestNotificationPermission();
                   setNotifPerm(res);
+                  if (res === 'granted' && isNativeAndroid()) {
+                    await syncNativePrayerNotifications(settings);
+                  }
                   showToast(
                     res === 'granted'
                       ? lang === 'bn'
@@ -416,7 +494,9 @@ export const SettingsView: React.FC = () => {
                     lang === 'bn' ? 'কুরআন মাজীদ — টেস্ট অ্যালার্ট' : 'QURAN MAJID — Test Alert',
                     lang === 'bn'
                       ? 'নামাজ, সাহরি ও ইফতারের নোটিফিকেশন সঠিকভাবে কাজ করছে।'
-                      : 'Prayer, Sehri/Iftar & reading alerts are working properly.'
+                      : 'Prayer, Sehri/Iftar & reading alerts are working properly.',
+                    'qm-test-alert',
+                    settings.alertSoundEnabled
                   );
                   if (ok) showToast(lang === 'bn' ? 'টেস্ট নোটিফিকেশন পাঠানো হয়েছে' : 'Test notification sent');
                 }}
@@ -481,6 +561,33 @@ export const SettingsView: React.FC = () => {
               />
             )}
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--qm-border)] text-xs">
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.alertSoundEnabled}
+              onChange={(e) => updateSettings({ alertSoundEnabled: e.target.checked })}
+              className="accent-[var(--qm-primary)] w-4 h-4"
+            />
+            <span>
+              {lang === 'bn'
+                ? 'অ্যালার্টের সাথে মৃদু চাইম সাউন্ড'
+                : lang === 'ar'
+                ? 'نغمة تنبيه هادئة'
+                : 'Gentle chime tone with alerts'}
+            </span>
+          </label>
+          <span className="text-[11px] text-[var(--qm-ink-muted)]">
+            {isNativeAndroid()
+              ? lang === 'bn'
+                ? 'নেটিভ অ্যান্ড্রয়েড লোকাল নোটিফিকেশন সক্রিয়'
+                : 'Native Android locked-screen alerts active'
+              : lang === 'bn'
+              ? 'অ্যান্ড্রয়েড APK বিল্ডে লক-স্ক্রিনেও অ্যালার্ট কাজ করবে'
+              : 'Supports locked-screen alerts in Android APK builds'}
+          </span>
         </div>
       </section>
 
@@ -579,6 +686,8 @@ export const SettingsView: React.FC = () => {
             {lang === 'bn' ? 'অডিও ক্যাশ মুছুন' : lang === 'ar' ? 'مسح الصوت' : 'Clear Audio Cache'}
           </button>
         </div>
+
+        <OfflineManagerCard onStatsChanged={refreshStorageStats} />
       </section>
 
       {/* Bengali Transliteration Dataset Import (Zero AI Fabrication) */}
@@ -692,13 +801,34 @@ export const SettingsView: React.FC = () => {
 
       {/* Personal Data Backup & Restore */}
       <section className="rounded-2xl qm-card p-6 space-y-3">
-        <h2 className="text-sm font-semibold text-[var(--qm-ink)]">
-          {lang === 'bn' ? 'ব্যক্তিগত তথ্যের ব্যাকআপ ও পুনরুদ্ধার' : 'Backup & Restore Personal Data'}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-[var(--qm-ink)]">
+            {lang === 'bn' ? 'ব্যক্তিগত তথ্যের ব্যাকআপ ও পুনরুদ্ধার' : 'Backup & Restore Personal Data'}
+          </h2>
+          <span
+            className={`text-[11px] font-medium tabular-nums ${
+              backupDaysAgo === null || backupDaysAgo >= 14
+                ? 'text-[var(--qm-gold)]'
+                : 'text-[var(--qm-primary)]'
+            }`}
+          >
+            {backupDaysAgo === null
+              ? lang === 'bn'
+                ? 'সর্বশেষ ব্যাকআপ: কখনো নেওয়া হয়নি'
+                : 'Last backup: Never'
+              : backupDaysAgo === 0
+              ? lang === 'bn'
+                ? 'সর্বশেষ ব্যাকআপ: আজ'
+                : 'Last backup: Today'
+              : lang === 'bn'
+              ? `সর্বশেষ ব্যাকআপ: ${formatNumber(backupDaysAgo, 'bn')} দিন আগে`
+              : `Last backup: ${backupDaysAgo} day${backupDaysAgo === 1 ? '' : 's'} ago`}
+          </span>
+        </div>
         <p className="text-xs text-[var(--qm-ink-muted)]">
           {lang === 'bn'
-            ? 'বুকমার্ক, ফোল্ডার, নোট, হাইলাইট, ধারাবাহিকতা এবং সেটিংস JSON ফাইল হিসেবে সংরক্ষণ করুন।'
-            : 'Export bookmarks, folders, notes, highlights, reading streaks, and preferences to a local JSON file.'}
+            ? 'বুকমার্ক, ফোল্ডার, নোট, হাইলাইট, ধারাবাহিকতা এবং সেটিংস JSON ফাইল হিসেবে সংরক্ষণ করুন অথবা নোটগুলো Markdown (.md) হিসেবে এক্সপোর্ট করুন।'
+            : 'Export bookmarks, folders, notes, highlights, reading streaks, and preferences to a local JSON file, or export notes & bookmarks as Markdown (.md).'}
         </p>
         <div className="flex flex-wrap gap-2.5 pt-1">
           <button
@@ -706,6 +836,20 @@ export const SettingsView: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium hover:bg-[var(--qm-surface-alt)] cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> {lang === 'bn' ? 'ব্যাকআপ এক্সপোর্ট করুন' : 'Export Backup JSON'}
+          </button>
+          <button
+            onClick={() => {
+              downloadNotesAndBookmarksMarkdown(bookmarks, folders, notes, surahs);
+              showToast(
+                lang === 'bn'
+                  ? 'নোট ও বুকমার্ক Markdown (.md) হিসেবে সংরক্ষিত হয়েছে'
+                  : 'Notes & bookmarks exported as Markdown (.md)'
+              );
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium hover:bg-[var(--qm-surface-alt)] cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-[var(--qm-primary)]" />{' '}
+            {lang === 'bn' ? 'নোট ও বুকমার্ক (.md)' : 'Export Notes (.md)'}
           </button>
           <input
             ref={backupInputRef}
@@ -721,6 +865,49 @@ export const SettingsView: React.FC = () => {
             <Upload className="w-3.5 h-3.5" /> {lang === 'bn' ? 'ব্যাকআপ পুনরুদ্ধার করুন' : 'Restore Backup JSON'}
           </button>
         </div>
+
+        {pendingRestore && (
+          <div className="mt-3 rounded-xl border border-[var(--qm-gold)] bg-[var(--qm-gold-soft)]/45 p-4 space-y-3 text-xs">
+            <div>
+              <p className="font-semibold text-[var(--qm-ink)]">
+                {lang === 'bn'
+                  ? `পুনরুদ্ধারের আগে যাচাই করুন (${pendingRestore.fileName})`
+                  : `Confirm Restore (${pendingRestore.fileName})`}
+              </p>
+              <p className="text-[var(--qm-ink-muted)] mt-0.5 tabular-nums">
+                {lang === 'bn'
+                  ? `বুকমার্ক: ${formatNumber(pendingRestore.summary.bookmarksCount, 'bn')} · ফোল্ডার: ${formatNumber(pendingRestore.summary.foldersCount, 'bn')} · নোট: ${formatNumber(pendingRestore.summary.notesCount, 'bn')} · হাইলাইট: ${formatNumber(pendingRestore.summary.highlightsCount, 'bn')} · প্রিয় শব্দ: ${formatNumber(pendingRestore.summary.favoriteWordsCount, 'bn')} · হিফয: ${formatNumber(pendingRestore.summary.hifzCount, 'bn')} · আমল দিন: ${formatNumber(pendingRestore.summary.habitDaysCount, 'bn')} · প্লেলিস্ট: ${formatNumber(pendingRestore.summary.playlistsCount, 'bn')}`
+                  : `Bookmarks: ${pendingRestore.summary.bookmarksCount} · Folders: ${pendingRestore.summary.foldersCount} · Notes: ${pendingRestore.summary.notesCount} · Highlights: ${pendingRestore.summary.highlightsCount} · Words: ${pendingRestore.summary.favoriteWordsCount} · Hifz: ${pendingRestore.summary.hifzCount} · Habit days: ${pendingRestore.summary.habitDaysCount} · Playlists: ${pendingRestore.summary.playlistsCount}`}
+              </p>
+              <p className="text-[11px] text-[var(--qm-ink-muted)] mt-0.5">
+                {[
+                  pendingRestore.summary.hasSettings ? (lang === 'bn' ? 'সেটিংস' : 'Settings') : '',
+                  pendingRestore.summary.hasProgress ? (lang === 'bn' ? 'অগ্রগতি' : 'Progress') : '',
+                  pendingRestore.summary.hasAdhkar ? (lang === 'bn' ? 'আযকার' : 'Adhkar') : '',
+                  pendingRestore.summary.hasTasbih ? (lang === 'bn' ? 'তাসবিহ' : 'Tasbih') : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={confirmRestoreBackup}
+                className="px-3.5 py-1.5 rounded-lg bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] font-medium cursor-pointer hover:opacity-90"
+              >
+                {lang === 'bn' ? 'নিশ্চিত ও পুনরুদ্ধার করুন' : 'Confirm Restore'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingRestore(null)}
+                className="px-3.5 py-1.5 rounded-lg border border-[var(--qm-border-strong)] bg-[var(--qm-surface)] text-[var(--qm-ink)] font-medium cursor-pointer"
+              >
+                {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Sources, Privacy & About */}

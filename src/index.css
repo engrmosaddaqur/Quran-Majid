@@ -408,3 +408,96 @@ input[type="range"].qm-range::-webkit-slider-thumb:hover {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--qm-gold-line);
 }
+
+/* High-contrast accessibility mode */
+html.high-contrast {
+  --qm-bg: #ffffff;
+  --qm-surface: #ffffff;
+  --qm-surface-alt: #f0f0f0;
+  --qm-ink: #000000;
+  --qm-ink-muted: #222222;
+  --qm-border: rgba(0, 0, 0, 0.35);
+  --qm-border-strong: rgba(0, 0, 0, 0.65);
+  --qm-primary: #004d38;
+  --qm-gold: #7a5200;
+}
+
+html.dark.high-contrast {
+  --qm-bg: #000000;
+  --qm-surface: #0a0a0a;
+  --qm-surface-alt: #1a1a1a;
+  --qm-ink: #ffffff;
+  --qm-ink-muted: #e5e5e5;
+  --qm-border: rgba(255, 255, 255, 0.4);
+  --qm-border-strong: rgba(255, 255, 255, 0.72);
+  --qm-primary: #5ef0c2;
+  --qm-gold: #ffd966;
+}
+
+/* Line-spacing scale for comfortable Quran & translation reading */
+.qm-line-scalable {
+  line-height: calc(1.7 * var(--qm-line-scale, 1));
+}
+.qm-line-scalable-ar {
+  line-height: calc(2.15 * var(--qm-line-scale, 1));
+}
+
+/* Clean print layout for 30-day Ramadan timetable & Surah study sheets */
+@media print {
+  header,
+  footer,
+  nav,
+  [role="region"],
+  [role="status"],
+  .print\:hidden {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #111111 !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .qm-ramadan-print-sheet {
+    box-shadow: none !important;
+    border: 1px solid #cccccc !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+    padding: 16px !important;
+  }
+
+  .qm-ramadan-print-sheet table {
+    font-size: 11px !important;
+  }
+
+  .qm-ramadan-print-sheet th,
+  .qm-ramadan-print-sheet td {
+    padding: 5px 6px !important;
+    border-bottom: 1px solid #dddddd !important;
+    color: #111111 !important;
+  }
+
+  .qm-study-print-area {
+    background: #ffffff !important;
+    color: #111111 !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+
+  .qm-study-print-area article {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border-color: #d4d4d4 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+}

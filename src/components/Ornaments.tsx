@@ -475,7 +475,7 @@ export const WaveformBars: React.FC<{ active: boolean; className?: string }> = (
   active,
   className = '',
 }) => (
-  <div className={`inline-flex items-end gap-[3px] h-5 ${className}`} aria-hidden="true">
+  <span className={`inline-flex items-end gap-[3px] h-5 ${className}`} aria-hidden="true">
     {[0, 0.2, 0.4, 0.15, 0.35].map((delay, i) => (
       <span
         key={i}
@@ -486,5 +486,5 @@ export const WaveformBars: React.FC<{ active: boolean; className?: string }> = (
         }}
       />
     ))}
-  </div>
+  </span>
 );

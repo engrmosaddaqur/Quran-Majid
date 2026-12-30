@@ -121,7 +121,7 @@ function configureManifest() {
   if (!xml.includes('android:usesCleartextTraffic')) {
     xml = xml.replace(
       '<application',
-      '<application\n        android:usesCleartextTraffic="false"\n        android:hardwareAccelerated="true"'
+      '<application\n        android:usesCleartextTraffic="false"\n        android:hardwareAccelerated="true"\n        android:supportsRtl="true"'
     );
   }
 
@@ -131,6 +131,10 @@ function configureManifest() {
     'android.permission.ACCESS_COARSE_LOCATION',
     'android.permission.ACCESS_FINE_LOCATION',
     'android.permission.WAKE_LOCK',
+    'android.permission.POST_NOTIFICATIONS',
+    'android.permission.SCHEDULE_EXACT_ALARM',
+    'android.permission.RECEIVE_BOOT_COMPLETED',
+    'android.permission.VIBRATE',
   ];
 
   const missing = requiredPermissions.filter((perm) => !xml.includes(`android:name="${perm}"`));
@@ -306,13 +310,23 @@ function configureIconsAndSplash() {
     resizedAll = resizePng(fgSrc, path.join(dir, 'ic_launcher_foreground.png'), d.fg) && resizedAll;
   }
 
+  // Generate adaptive icon XML definitions (API 26+)
+  const adaptiveIconXml = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
+`;
+  writeXmlIfNeeded(path.join(RES_DIR, 'mipmap-anydpi-v26', 'ic_launcher.xml'), adaptiveIconXml);
+  writeXmlIfNeeded(path.join(RES_DIR, 'mipmap-anydpi-v26', 'ic_launcher_round.xml'), adaptiveIconXml);
+
   // Generate crisp emerald launch splash screens
   const splashCreated = generateSplash(fgSrc, path.join(RES_DIR, 'drawable', 'splash.png'), 480, 320);
   generateSplash(fgSrc, path.join(RES_DIR, 'drawable-port-xxhdpi', 'splash.png'), 1080, 1920);
   generateSplash(fgSrc, path.join(RES_DIR, 'drawable-land-xxhdpi', 'splash.png'), 1920, 1080);
 
   console.log(
-    `Configured launcher icons (${resizedAll ? 'resized cleanly' : 'copied source PNG fallback'})` +
+    `Configured adaptive launcher icons (${resizedAll ? 'resized cleanly' : 'copied source PNG fallback'})` +
       (splashCreated ? ' and emerald splash screens.' : '.')
   );
 }

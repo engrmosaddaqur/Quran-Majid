@@ -137,6 +137,20 @@ export const offlineDB = {
     ]);
   },
 
+  deleteSurahKey: async (key: string): Promise<void> => {
+    try {
+      const db = await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORES.surahs, 'readwrite');
+        tx.objectStore(STORES.surahs).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      // ignore
+    }
+  },
+
   async estimateStorageMB(): Promise<number> {
     if (navigator.storage && navigator.storage.estimate) {
       try {

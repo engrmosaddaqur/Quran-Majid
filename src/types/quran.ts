@@ -266,6 +266,11 @@ export interface AppSettings {
   reminderTime: string; // HH:mm
   prayerAlertsEnabled: boolean;
   sehriIftarAlertsEnabled: boolean;
+  alertSoundEnabled: boolean;
+  autoFollowAudio: boolean;
+  autoNextSurah: boolean;
+  highContrast: boolean;
+  lineSpacingScale: number; // 1.0 - 1.5
   prayerMethod: PrayerCalcMethod;
   asrSchool: AsrSchool;
   prayerLocation: PrayerLocation;

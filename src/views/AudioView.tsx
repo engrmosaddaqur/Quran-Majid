@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Download,
   Loader2,
+  Moon,
   Pause,
   Play,
   Repeat,
@@ -41,6 +42,7 @@ import {
   WaveformBars,
 } from '../components/Ornaments';
 import audioSanctuaryBg from '../assets/images/audio_sanctuary_bg_1798288681469.jpg';
+import { AudioPlaylistsCard } from '../components/AudioPlaylistsCard';
 
 function fmtTime(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '0:00';
@@ -69,10 +71,26 @@ export const AudioView: React.FC = () => {
     updateSettings,
     openSurah,
     showToast,
+    sleepTimer,
+    setSleepTimer,
   } = useApp();
 
   const lang = settings.uiLanguage;
   const tr = t(lang);
+  const [sleepRemainingSec, setSleepRemainingSec] = useState(0);
+
+  useEffect(() => {
+    if (sleepTimer.mode !== 'minutes' || !sleepTimer.endAt) {
+      setSleepRemainingSec(0);
+      return;
+    }
+    const update = () => {
+      setSleepRemainingSec(Math.max(0, Math.ceil((sleepTimer.endAt! - Date.now()) / 1000)));
+    };
+    update();
+    const id = window.setInterval(update, 1000);
+    return () => window.clearInterval(id);
+  }, [sleepTimer.mode, sleepTimer.endAt]);
   const [selectedReciter, setSelectedReciter] = useState(audio.reciterId || RECITERS[0].id);
   const [filter, setFilter] = useState('');
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
@@ -395,6 +413,48 @@ export const AudioView: React.FC = () => {
                 : 'Off'}
             </button>
 
+            <button
+              onClick={() => updateSettings({ autoNextSurah: !settings.autoNextSurah })}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                settings.autoNextSurah
+                  ? 'border-[#e5c97f] bg-[#e5c97f]/20 text-[#f3e6c2]'
+                  : 'border-white/25 text-white/80 hover:bg-white/10'
+              }`}
+              title={lang === 'bn' ? 'এক সূরা শেষ হলে পরবর্তী সূরা চালু হবে' : 'Automatically play next Surah'}
+            >
+              <SkipForward className="w-3.5 h-3.5" />
+              {lang === 'bn' ? 'পরবর্তী সূরা:' : lang === 'ar' ? 'السورة التالية:' : 'Auto-next:'}{' '}
+              {settings.autoNextSurah
+                ? lang === 'bn'
+                  ? 'চালু'
+                  : lang === 'ar'
+                  ? 'تشغيل'
+                  : 'On'
+                : lang === 'bn'
+                ? 'বন্ধ'
+                : lang === 'ar'
+                ? 'إيقاف'
+                : 'Off'}
+            </button>
+
+            <select
+              value={audio.ayahNumber > 0 ? audio.ayahNumber : 1}
+              onChange={(e) => playAyah(audio.surahId, Number(e.target.value), selectedReciter)}
+              className="rounded-lg border border-white/25 bg-[#094f3c] text-[#f9f7f2] px-2.5 py-1.5 text-xs tabular-nums cursor-pointer"
+              aria-label={lang === 'bn' ? 'আয়াতে যান' : 'Jump to Ayah'}
+            >
+              {Array.from({ length: currentSurah?.versesCount || 7 }, (_, i) => i + 1).map((n) => {
+                const info = getDisplayAyahInfo(audio.surahId, n);
+                return (
+                  <option key={n} value={n}>
+                    {info.isOpeningBismillah
+                      ? tr.bismillahLabel
+                      : `${lang === 'bn' ? 'আয়াত' : lang === 'ar' ? 'آية' : 'Ayah'} ${formatNumber(info.label, lang)}`}
+                  </option>
+                );
+              })}
+            </select>
+
             <select
               value={audio.speed}
               onChange={(e) => setAudioSpeed(Number(e.target.value))}
@@ -408,6 +468,47 @@ export const AudioView: React.FC = () => {
               ))}
             </select>
           </div>
+        </div>
+
+        {/* Sleep Timer Bar */}
+        <div className="relative z-10 flex flex-wrap items-center gap-2 pt-3 border-t border-white/15 text-xs">
+          <span className="inline-flex items-center gap-1.5 text-[#f3e6c2] font-medium mr-1">
+            <Moon className="w-3.5 h-3.5" />
+            {lang === 'bn' ? 'স্লিপ টাইমার:' : lang === 'ar' ? 'مؤقت النوم:' : 'Sleep Timer:'}
+            {sleepTimer.mode === 'minutes' && (
+              <span className="tabular-nums text-white font-semibold ml-1">
+                {fmtTime(sleepRemainingSec)}
+              </span>
+            )}
+          </span>
+          {(
+            [
+              ['off', 0, lang === 'bn' ? 'বন্ধ' : lang === 'ar' ? 'إيقاف' : 'Off'],
+              ['minutes', 15, `${formatNumber(15, lang)}${lang === 'bn' ? ' মি.' : 'm'}`],
+              ['minutes', 30, `${formatNumber(30, lang)}${lang === 'bn' ? ' মি.' : 'm'}`],
+              ['minutes', 45, `${formatNumber(45, lang)}${lang === 'bn' ? ' মি.' : 'm'}`],
+              ['minutes', 60, `${formatNumber(60, lang)}${lang === 'bn' ? ' মি.' : 'm'}`],
+              ['end_of_surah', 0, lang === 'bn' ? 'সূরা শেষে' : lang === 'ar' ? 'نهاية السورة' : 'End of Surah'],
+            ] as const
+          ).map(([mode, mins, label]) => {
+            const active =
+              mode === 'minutes'
+                ? sleepTimer.mode === 'minutes' && sleepTimer.minutes === mins
+                : sleepTimer.mode === mode;
+            return (
+              <button
+                key={`${mode}-${mins}`}
+                onClick={() => setSleepTimer(mode, mins)}
+                className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
+                  active
+                    ? 'border-[#e5c97f] bg-[#e5c97f]/25 text-[#f3e6c2] font-medium'
+                    : 'border-white/20 text-white/75 hover:bg-white/10'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
 
         {audio.error && (
@@ -610,10 +711,10 @@ export const AudioView: React.FC = () => {
                             <span className="ml-1.5 text-[var(--qm-gold)]">(আয়াত ৬ ও ৭ একত্রে)</span>
                           )}
                         </p>
-                        <p className="text-[11px] text-[var(--qm-ink-muted)] flex items-center gap-1.5">
+                        <div className="text-[11px] text-[var(--qm-ink-muted)] flex items-center gap-1.5">
                           <span>{audio.isPlaying ? tr.playingLive : tr.pausedLabel}</span>
                           <WaveformBars active={audio.isPlaying} className="text-[var(--qm-primary)] scale-75 origin-left" />
-                        </p>
+                        </div>
                       </div>
                     </div>
 
@@ -780,6 +881,9 @@ export const AudioView: React.FC = () => {
           </div>
         </section>
       )}
+
+      {/* Custom Audio Playlists & Queue */}
+      <AudioPlaylistsCard />
 
       {/* Full 114 Surah Audio Playlist */}
       <section className="space-y-3">

@@ -62,7 +62,17 @@ git push origin v1.0.0
 `scripts/configure-android.mjs` runs after `npx cap sync android` and applies:
 - App ID: `com.mosaddaq.quranmajid` and display name `QURAN MAJID`
 - Dynamic `versionName` and `versionCode` (from tag/input and `GITHUB_RUN_NUMBER`)
-- Emerald (`#0B5D47`) & Gold (`#C29B46`) launcher colors, adaptive icons across all densities, and splash screens
-- Required permissions (`INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, optional GPS location)
-- HTTPS-only security (`usesCleartextTraffic="false"`) and hardware acceleration
+- Emerald (`#0B5D47`) & Gold (`#C29B46`) launcher colors, adaptive icons (`mipmap-anydpi-v26`), and emerald splash screens (`SplashScreen` plugin config)
+- Required permissions (`INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`, optional GPS location)
+- Native background Prayer, Sehri/Iftar & Daily Quran notifications via `@capacitor/local-notifications`
+- HTTPS-only security (`usesCleartextTraffic="false"`), RTL layout support (`supportsRtl="true"`), and hardware acceleration
 - Environment-driven release signing (never hardcoded)
+
+## 5. Building a Google Play Store Bundle (`.aab`)
+
+```bash
+npm run android:prepare
+cd android && ./gradlew bundleRelease
+```
+
+The signed Android App Bundle will be generated at `android/app/build/outputs/bundle/release/app-release.aab` when the 4 signing environment variables above are set.

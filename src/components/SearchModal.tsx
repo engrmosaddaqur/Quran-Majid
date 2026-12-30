@@ -13,6 +13,17 @@ import { formatNumber, getArabicFontClass, getDisplayAyahInfo } from '../lib/cat
 import { t } from '../lib/i18n';
 import { searchQuranVerses, type SearchMatch } from '../lib/quranApi';
 
+const BN_DIGIT_MAP: Record<string, string> = {
+  '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+  '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+  '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
+  '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+};
+
+function normalizeDigits(input: string): string {
+  return input.replace(/[০-৯٠-٩]/g, (ch) => BN_DIGIT_MAP[ch] ?? ch);
+}
+
 export const SearchModal: React.FC = () => {
   const {
     searchOpen,
@@ -20,6 +31,7 @@ export const SearchModal: React.FC = () => {
     surahs,
     juzs,
     openSurah,
+    openPage,
     searchHistory,
     addSearchHistory,
     clearSearchHistory,
@@ -57,7 +69,7 @@ export const SearchModal: React.FC = () => {
   }, [searchOpen, setSearchOpen]);
 
   const referenceJump = useMemo(() => {
-    const trimmed = query.trim();
+    const trimmed = normalizeDigits(query.trim());
     const verseRef = trimmed.match(/^(\d{1,3})\s*[:.]\s*(\d{1,3})$/);
     if (verseRef) {
       const s = Number(verseRef[1]);
@@ -67,8 +79,15 @@ export const SearchModal: React.FC = () => {
         return { type: 'ayah' as const, surah: meta, ayah: a };
       }
     }
-    const juzRef = trimmed.match(/^(?:juz|para|পারা)?\s*(\d{1,2})$/i);
-    if (juzRef && (trimmed.toLowerCase().includes('juz') || trimmed.toLowerCase().includes('para') || trimmed.includes('পারা'))) {
+    const pageRef = trimmed.match(/^(?:page|pg|p|পৃষ্ঠা|পৃ\.?|صفحة)\s*(\d{1,3})$/i);
+    if (pageRef) {
+      const num = Number(pageRef[1]);
+      if (num >= 1 && num <= 604) {
+        return { type: 'page' as const, pageNumber: num };
+      }
+    }
+    const juzRef = trimmed.match(/^(?:juz|para|পারা|جزء)\s*(\d{1,2})$/i);
+    if (juzRef) {
       const num = Number(juzRef[1]);
       const j = juzs.find((x) => x.juzNumber === num);
       if (j) {
@@ -81,15 +100,16 @@ export const SearchModal: React.FC = () => {
   }, [query, surahs, juzs]);
 
   const matchedSurahs = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const raw = query.trim();
+    const q = normalizeDigits(raw).toLowerCase();
     if (!q) return [];
     return surahs
       .filter(
         (s) =>
           s.nameSimple.toLowerCase().includes(q) ||
           s.nameEnglishMeaning.toLowerCase().includes(q) ||
-          s.nameBengali.toLowerCase().includes(q) ||
-          s.nameArabic.includes(query.trim()) ||
+          s.nameBengali.toLowerCase().includes(raw.toLowerCase()) ||
+          s.nameArabic.includes(raw) ||
           String(s.id) === q
       )
       .slice(0, 6);
@@ -211,6 +231,8 @@ export const SearchModal: React.FC = () => {
               onClick={() => {
                 if (referenceJump.type === 'ayah') {
                   openSurah(referenceJump.surah.id, referenceJump.ayah);
+                } else if (referenceJump.type === 'page') {
+                  openPage(referenceJump.pageNumber);
                 } else {
                   openSurah(referenceJump.surahId, referenceJump.ayah);
                 }
@@ -225,6 +247,8 @@ export const SearchModal: React.FC = () => {
                 <p className="text-sm font-semibold text-[var(--qm-ink)] mt-0.5">
                   {referenceJump.type === 'ayah'
                     ? `${lang === 'bn' ? referenceJump.surah.nameBengali : referenceJump.surah.nameSimple} (${formatNumber(`${referenceJump.surah.id}:${referenceJump.ayah}`, lang)}) — ${lang === 'bn' ? referenceJump.surah.nameSimple : referenceJump.surah.nameBengali}`
+                    : referenceJump.type === 'page'
+                    ? `${lang === 'bn' ? 'মুসহাফ পৃষ্ঠা' : lang === 'ar' ? 'صفحة المصحف' : 'Mushaf Page'} ${formatNumber(referenceJump.pageNumber, lang)}`
                     : `${tr.juz} ${formatNumber(referenceJump.juz.juzNumber, lang)} — ${formatNumber(`${referenceJump.surahId}:${referenceJump.ayah}`, lang)}`}
                 </p>
               </div>
@@ -438,15 +462,36 @@ export const SearchModal: React.FC = () => {
                 </div>
               )}
 
-              <div className="text-xs text-[var(--qm-ink-muted)] pt-2 border-t border-[var(--qm-border)]">
-                {lang === 'bn' ? 'উদাহরণ: ' : lang === 'ar' ? 'مثال: ' : 'Tip: Try '}
-                <button onClick={() => setQuery('2:255')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">2:255</button>,{' '}
-                <button onClick={() => setQuery('Juz 30')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">
-                  {lang === 'bn' ? 'পারা ৩০' : 'Juz 30'}
-                </button>,{' '}
-                <button onClick={() => runSearch('mercy')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">mercy</button>
-                {lang === 'bn' ? ' বা ' : lang === 'ar' ? ' أو ' : ', or '}
-                <button onClick={() => runSearch('রহমত')} className="text-[var(--qm-primary)] hover:underline cursor-pointer font-bengali">রহমত</button>.
+              <div className="space-y-2 pt-2 border-t border-[var(--qm-border)]">
+                <p className="text-xs font-medium text-[var(--qm-ink-muted)]">
+                  {lang === 'bn' ? 'দ্রুত শর্টকাট' : lang === 'ar' ? 'اختصارات سريعة' : 'Quick Shortcuts'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { label: lang === 'bn' ? 'আয়াতুল কুরসি (২:২৫৫)' : 'Ayat al-Kursi (2:255)', val: '2:255' },
+                    { label: lang === 'bn' ? 'আল-কাহফ (১৮:১)' : 'Al-Kahf (18:1)', val: '18:1' },
+                    { label: lang === 'bn' ? 'ইয়াসীন (৩৬:১)' : 'Ya-Sin (36:1)', val: '36:1' },
+                    { label: lang === 'bn' ? 'আর-রহমান (৫৫:১)' : 'Ar-Rahman (55:1)', val: '55:1' },
+                    { label: lang === 'bn' ? 'আল-মুলক (৬৭:১)' : 'Al-Mulk (67:1)', val: '67:1' },
+                    { label: lang === 'bn' ? 'পারা ৩০' : 'Juz 30', val: lang === 'bn' ? 'পারা ৩০' : 'Juz 30' },
+                    { label: lang === 'bn' ? 'পৃষ্ঠা ৬০৪' : 'Page 604', val: lang === 'bn' ? 'পৃষ্ঠা ৬০৪' : 'Page 604' },
+                  ].map((chip) => (
+                    <button
+                      key={chip.val}
+                      type="button"
+                      onClick={() => setQuery(chip.val)}
+                      className="px-2.5 py-1 rounded-lg border border-[var(--qm-border)] bg-[var(--qm-bg)]/60 text-xs text-[var(--qm-ink)] hover:border-[var(--qm-primary)] hover:text-[var(--qm-primary)] cursor-pointer tabular-nums"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[var(--qm-ink-muted)]">
+                  {lang === 'bn' ? 'শব্দ দিয়ে খুঁজুন: ' : lang === 'ar' ? 'ابحث بكلمة: ' : 'Or search keyword: '}
+                  <button onClick={() => runSearch('mercy')} className="text-[var(--qm-primary)] hover:underline cursor-pointer">mercy</button>
+                  {lang === 'bn' ? ' বা ' : lang === 'ar' ? ' أو ' : ', '}
+                  <button onClick={() => runSearch('রহমত')} className="text-[var(--qm-primary)] hover:underline cursor-pointer font-bengali">রহমত</button>
+                </p>
               </div>
             </div>
           )}

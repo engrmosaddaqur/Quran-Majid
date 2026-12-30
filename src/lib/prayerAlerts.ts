@@ -1,3 +1,5 @@
+import { playAlertChime } from './nativeAlerts';
+
 const FIRED_KEY = 'qm_fired_alerts_v1';
 
 export type AlertPermissionState = 'granted' | 'denied' | 'default' | 'unsupported';
@@ -41,7 +43,12 @@ function markFired(id: string): void {
   }
 }
 
-export function fireNotification(title: string, body: string, tag?: string): boolean {
+export function fireNotification(
+  title: string,
+  body: string,
+  tag?: string,
+  playChime = false
+): boolean {
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission !== 'granted') return false;
   try {
@@ -50,6 +57,7 @@ export function fireNotification(title: string, body: string, tag?: string): boo
       tag,
       icon: '/pwa-192x192.png',
     });
+    if (playChime) playAlertChime();
     return true;
   } catch {
     return false;
@@ -59,11 +67,12 @@ export function fireNotification(title: string, body: string, tag?: string): boo
 export function maybeFireScheduledAlert(
   uniqueKey: string,
   title: string,
-  body: string
+  body: string,
+  playChime = false
 ): boolean {
   const fired = getFiredMap();
   if (fired[uniqueKey]) return false;
-  const ok = fireNotification(title, body, uniqueKey);
+  const ok = fireNotification(title, body, uniqueKey, playChime);
   if (ok) markFired(uniqueKey);
   return ok;
 }

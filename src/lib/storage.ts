@@ -152,7 +152,7 @@ export const localStore = {
     return JSON.stringify(
       {
         app: 'QURAN MAJID',
-        version: '1.0.0',
+        version: '1.1.0',
         exportedAt: new Date().toISOString(),
         settings: localStore.loadSettings(),
         folders: localStore.loadFolders(),
@@ -162,6 +162,11 @@ export const localStore = {
         favoriteWords: localStore.loadFavoriteWords(),
         progress: localStore.loadProgress(),
         savedSearch: localStore.loadSavedSearch(),
+        hifzTracker: safeRead<Record<string, unknown>>('qm_hifz_tracker_v1', {}),
+        adhkarState: safeRead<Record<string, unknown> | null>('qm_adhkar_state_v1', null),
+        tasbihState: safeRead<Record<string, unknown> | null>('qm_tasbih_state_v1', null),
+        habitLog: safeRead<Record<string, unknown>>('qm_habits_v1', {}),
+        audioPlaylists: safeRead<unknown[]>('qm_audio_playlists_v1', []),
       },
       null,
       2
@@ -180,6 +185,21 @@ export const localStore = {
       if (Array.isArray(data.favoriteWords)) localStore.saveFavoriteWords(data.favoriteWords);
       if (data.progress) localStore.saveProgress({ ...defaultProgress(), ...data.progress });
       if (Array.isArray(data.savedSearch)) localStore.saveSavedSearch(data.savedSearch);
+      if (data.hifzTracker && typeof data.hifzTracker === 'object' && !Array.isArray(data.hifzTracker)) {
+        safeWrite('qm_hifz_tracker_v1', data.hifzTracker);
+      }
+      if (data.adhkarState && typeof data.adhkarState === 'object' && !Array.isArray(data.adhkarState)) {
+        safeWrite('qm_adhkar_state_v1', data.adhkarState);
+      }
+      if (data.tasbihState && typeof data.tasbihState === 'object' && !Array.isArray(data.tasbihState)) {
+        safeWrite('qm_tasbih_state_v1', data.tasbihState);
+      }
+      if (data.habitLog && typeof data.habitLog === 'object' && !Array.isArray(data.habitLog)) {
+        safeWrite('qm_habits_v1', data.habitLog);
+      }
+      if (Array.isArray(data.audioPlaylists)) {
+        safeWrite('qm_audio_playlists_v1', data.audioPlaylists);
+      }
       return true;
     } catch {
       return false;

@@ -25,6 +25,7 @@ import {
 } from '../lib/quranApi';
 import type { AyahData, AyahWord, TafsirEntry } from '../types/quran';
 import { CornerArabesque, IslamicDivider } from '../components/Ornaments';
+import { VocabPractice, type PracticeWord } from '../components/VocabPractice';
 
 export const LearnView: React.FC = () => {
   const {
@@ -43,7 +44,8 @@ export const LearnView: React.FC = () => {
 
   const lang = settings.uiLanguage;
   const tr = t(lang);
-  const [subTab, setSubTab] = useState<'wbw' | 'tafsir' | 'vocab'>(learnTarget.mode || 'wbw');
+  const [subTab, setSubTab] = useState<'wbw' | 'tafsir' | 'vocab' | 'practice'>(learnTarget.mode || 'wbw');
+  const [practiceSource, setPracticeSource] = useState<'saved' | 'surah'>('saved');
   const [surahId, setSurahId] = useState<number>(learnTarget.surahId || 1);
   const [ayahNum, setAyahNum] = useState<number>(learnTarget.ayahNumber || 1);
 
@@ -81,7 +83,7 @@ export const LearnView: React.FC = () => {
         setAyahs(ayahList);
         if (ayahNum > ayahList.length) setAyahNum(1);
 
-        if (subTab === 'wbw') {
+        if (subTab === 'wbw' || (subTab === 'practice' && practiceSource === 'surah')) {
           const wm = await fetchSurahWords(surahId);
           if (alive) setWordsByKey(wm);
         } else if (subTab === 'tafsir') {
@@ -100,7 +102,7 @@ export const LearnView: React.FC = () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subTab, surahId, settings.bnEditionId, settings.enEditionId, settings.tafsirSlug]);
+  }, [subTab, practiceSource, surahId, settings.bnEditionId, settings.enEditionId, settings.tafsirSlug]);
 
   const currentAyah = ayahs.find((a) => a.ayahNumber === ayahNum) || ayahs[0];
   const currentWords = currentAyah ? (wordsByKey[currentAyah.verseKey] || []).filter((w) => w.charType === 'word') : [];
@@ -131,17 +133,21 @@ export const LearnView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg w-fit">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg w-fit">
           {(
             [
               ['wbw', tr.wordByWord],
               ['tafsir', lang === 'bn' ? 'তাফসীর অধ্যয়ন' : lang === 'ar' ? 'التفسير' : 'Tafsir Study'],
               ['vocab', `${lang === 'bn' ? 'সংরক্ষিত শব্দ' : lang === 'ar' ? 'كلمات محفوظة' : 'Saved Words'} (${formatNumber(favoriteWords.length, lang)})`],
+              ['practice', lang === 'bn' ? 'ফ্ল্যাশকার্ড ও কুইজ' : lang === 'ar' ? 'اختبار وبطاقات' : 'Flashcards & Quiz'],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
-              onClick={() => setSubTab(id)}
+              onClick={() => {
+                setSubTab(id);
+                if (id === 'practice' && favoriteWords.length < 4) setPracticeSource('surah');
+              }}
               className={`px-3.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 subTab === id
                   ? 'bg-[var(--qm-surface)] text-[var(--qm-primary)] shadow-sm'
@@ -154,8 +160,8 @@ export const LearnView: React.FC = () => {
         </div>
       </div>
 
-      {/* Surah / Ayah Selector (for WBW & Tafsir) */}
-      {subTab !== 'vocab' && (
+      {/* Surah / Ayah Selector (for WBW, Tafsir & Surah Quiz) */}
+      {subTab !== 'vocab' && (subTab !== 'practice' || practiceSource === 'surah') && (
         <div className="rounded-xl qm-card p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
           <div className="flex-1">
             <label className="text-[11px] font-medium text-[var(--qm-ink-muted)] block mb-1">
@@ -583,6 +589,78 @@ export const LearnView: React.FC = () => {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* FLASHCARDS & QUIZ PRACTICE TAB */}
+      {subTab === 'practice' && !loading && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              onClick={() => setPracticeSource('saved')}
+              className={`px-3 py-1.5 rounded-lg border font-medium cursor-pointer ${
+                practiceSource === 'saved'
+                  ? 'border-[var(--qm-primary)] bg-[var(--qm-primary-soft)] text-[var(--qm-primary)]'
+                  : 'border-[var(--qm-border-strong)] text-[var(--qm-ink)]'
+              }`}
+            >
+              {lang === 'bn'
+                ? `সংরক্ষিত শব্দ (${formatNumber(favoriteWords.length, lang)})`
+                : `Saved Words (${favoriteWords.length})`}
+            </button>
+            <button
+              onClick={() => setPracticeSource('surah')}
+              className={`px-3 py-1.5 rounded-lg border font-medium cursor-pointer ${
+                practiceSource === 'surah'
+                  ? 'border-[var(--qm-primary)] bg-[var(--qm-primary-soft)] text-[var(--qm-primary)]'
+                  : 'border-[var(--qm-border-strong)] text-[var(--qm-ink)]'
+              }`}
+            >
+              {lang === 'bn'
+                ? `বর্তমান সূরা: ${activeSurah?.nameBengali || ''}`
+                : `Active Surah: ${activeSurah?.nameSimple || ''}`}
+            </button>
+          </div>
+
+          <VocabPractice
+            words={
+              (practiceSource === 'saved'
+                ? favoriteWords.map((w) => ({
+                    id: w.id,
+                    textUthmani: w.textUthmani,
+                    meaningBn: w.meaningBn,
+                    meaningEn: w.meaningEn,
+                    transliteration: w.transliteration,
+                    verseKey: w.verseKey,
+                    audioUrl: w.audioUrl,
+                  }))
+                : Object.entries(wordsByKey).flatMap(([vk, list]) =>
+                    list
+                      .filter((w) => w.charType === 'word')
+                      .map((w) => ({
+                        id: `${vk}:${w.position}`,
+                        textUthmani: w.textUthmani,
+                        meaningBn: w.meaningBn,
+                        meaningEn: w.meaningEn,
+                        transliteration: w.transliteration,
+                        verseKey: vk,
+                        audioUrl: w.audioUrl,
+                      }))
+                  )) as PracticeWord[]
+            }
+            sourceLabel={
+              practiceSource === 'saved'
+                ? lang === 'bn'
+                  ? 'আপনার সংরক্ষিত শব্দভাণ্ডার'
+                  : 'Your Saved Vocabulary'
+                : lang === 'bn'
+                ? activeSurah?.nameBengali || ''
+                : activeSurah?.nameSimple || ''
+            }
+            arabicFont={settings.arabicFont}
+            lang={lang}
+            onPlayWord={playWordAudio}
+          />
         </div>
       )}
     </div>

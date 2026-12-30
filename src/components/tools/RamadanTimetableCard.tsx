@@ -66,7 +66,7 @@ export const RamadanTimetableCard: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Live Countdown Banner */}
-      <div className="rounded-2xl qm-sanctuary p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden">
+      <div className="rounded-2xl qm-sanctuary p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden print:hidden">
         <div className="qm-sanctuary-frame" aria-hidden="true" />
         <div className="relative z-10 space-y-1">
           <p className="text-xs font-medium text-[#e5c97f] inline-flex items-center gap-1.5">
@@ -112,7 +112,7 @@ export const RamadanTimetableCard: React.FC = () => {
       </div>
 
       {/* 30-Day Ramadan Timetable */}
-      <div className="rounded-2xl qm-card p-5 sm:p-6 space-y-4">
+      <div className="rounded-2xl qm-card p-5 sm:p-6 space-y-4 qm-ramadan-print-sheet">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-2xl font-semibold text-[var(--qm-ink)] inline-flex items-center gap-2">

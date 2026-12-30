@@ -16,6 +16,7 @@ import {
 } from '../lib/quranApi';
 import { calculatePrayerTimes, localizePrayerName, localizeTime } from '../lib/islamicTools';
 import { getNotificationPermission, maybeFireScheduledAlert } from '../lib/prayerAlerts';
+import { syncNativePrayerNotifications } from '../lib/nativeAlerts';
 import { computeStreak, localStore } from '../lib/storage';
 import type {
   AppSettings,
@@ -34,7 +35,7 @@ import type {
   SurahSummary,
 } from '../types/quran';
 
-export type ToolsSubTab = 'prayer' | 'ramadan' | 'tasbih' | 'zakat' | 'duas';
+export type ToolsSubTab = 'prayer' | 'ramadan' | 'tasbih' | 'adhkar' | 'habits' | 'asma' | 'zakat' | 'duas';
 
 export interface HifzLoopConfig {
   enabled: boolean;
@@ -42,6 +43,14 @@ export interface HifzLoopConfig {
   endAyah: number;
   repeat: number; // 0 = infinite
   pauseSec: number;
+}
+
+export type SleepTimerMode = 'off' | 'minutes' | 'end_of_surah';
+
+export interface SleepTimerState {
+  mode: SleepTimerMode;
+  minutes: number;
+  endAt: number | null;
 }
 
 export interface AudioState {
@@ -134,6 +143,8 @@ interface AppContextValue {
   setHifzLoop: (patch: Partial<HifzLoopConfig>) => void;
   setAudioSpeed: (speed: number) => void;
   playWordAudio: (url: string | null) => void;
+  sleepTimer: SleepTimerState;
+  setSleepTimer: (mode: SleepTimerMode, minutes?: number) => void;
 
   toastMessage: string | null;
   showToast: (msg: string) => void;
@@ -216,10 +227,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2600);
   }, []);
 
-  // Theme application synced strictly to <html>
+  // Theme & accessibility application synced strictly to <html>
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', settings.theme === 'dark');
+    root.classList.toggle('high-contrast', Boolean(settings.highContrast));
+    root.style.setProperty('--qm-line-scale', String(settings.lineSpacingScale || 1));
     if (settings.theme === 'sepia') {
       root.setAttribute('data-theme', 'sepia');
     } else {
@@ -232,7 +245,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         settings.theme === 'dark' ? '#0F1412' : settings.theme === 'sepia' ? '#F3E8D4' : '#0B5D47'
       );
     }
-  }, [settings.theme]);
+  }, [settings.theme, settings.highContrast, settings.lineSpacingScale]);
 
   const reloadIndex = useCallback(async () => {
     setIndexLoading(true);
@@ -606,6 +619,68 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   audioStateRef.current = audio;
   const surahsRef = useRef(surahs);
   surahsRef.current = surahs;
+  const uiLangRef = useRef(settings.uiLanguage);
+  uiLangRef.current = settings.uiLanguage;
+  const autoNextSurahRef = useRef(settings.autoNextSurah);
+  autoNextSurahRef.current = settings.autoNextSurah;
+
+  const [sleepTimer, setSleepTimerState] = useState<SleepTimerState>({
+    mode: 'off',
+    minutes: 0,
+    endAt: null,
+  });
+  const sleepTimerRef = useRef(sleepTimer);
+  sleepTimerRef.current = sleepTimer;
+  const sleepTimeoutRef = useRef<number | null>(null);
+
+  const setSleepTimer = useCallback(
+    (mode: SleepTimerMode, minutes = 15) => {
+      if (sleepTimeoutRef.current !== null) {
+        window.clearTimeout(sleepTimeoutRef.current);
+        sleepTimeoutRef.current = null;
+      }
+      if (mode === 'off') {
+        setSleepTimerState({ mode: 'off', minutes: 0, endAt: null });
+        showToast(settings.uiLanguage === 'bn' ? 'স্লিপ টাইমার বন্ধ করা হয়েছে' : 'Sleep timer off');
+        return;
+      }
+      if (mode === 'end_of_surah') {
+        setSleepTimerState({ mode: 'end_of_surah', minutes: 0, endAt: null });
+        showToast(
+          settings.uiLanguage === 'bn'
+            ? 'সূরা শেষে অডিও স্বয়ংক্রিয়ভাবে বন্ধ হবে'
+            : 'Audio will pause at the end of this Surah'
+        );
+        return;
+      }
+      const safeMin = Math.max(1, Math.min(180, Math.round(minutes)));
+      const endAt = Date.now() + safeMin * 60_000;
+      setSleepTimerState({ mode: 'minutes', minutes: safeMin, endAt });
+      sleepTimeoutRef.current = window.setTimeout(() => {
+        sleepTimeoutRef.current = null;
+        if (audioRef.current) audioRef.current.pause();
+        setAudio((prev) => ({ ...prev, isPlaying: false }));
+        setSleepTimerState({ mode: 'off', minutes: 0, endAt: null });
+        showToast(
+          settings.uiLanguage === 'bn'
+            ? 'স্লিপ টাইমার পূর্ণ হয়েছে — অডিও বিরতি দেওয়া হয়েছে'
+            : 'Sleep timer finished — playback paused'
+        );
+      }, safeMin * 60_000);
+      showToast(
+        settings.uiLanguage === 'bn'
+          ? `${safeMin} মিনিট পর অডিও বন্ধ হবে`
+          : `Sleep timer set for ${safeMin} min`
+      );
+    },
+    [settings.uiLanguage, showToast]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (sleepTimeoutRef.current !== null) window.clearTimeout(sleepTimeoutRef.current);
+    };
+  }, []);
 
   // Keep player reciter synced with Settings when idle
   useEffect(() => {
@@ -959,9 +1034,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       // Monolithic offline cached Surah MP3 fallback
       if (st.mode === 'surah' && st.ayahNumber === 0) {
+        if (sleepTimerRef.current.mode === 'end_of_surah') {
+          setSleepTimerState({ mode: 'off', minutes: 0, endAt: null });
+          setAudio((prev) => ({ ...prev, isPlaying: false }));
+          showToast(
+            uiLangRef.current === 'bn'
+              ? 'সূরা শেষ — স্লিপ টাইমারে অডিও বিরতি'
+              : 'End of Surah — paused by sleep timer'
+          );
+          return;
+        }
         if (st.repeatSurah) {
           el.currentTime = 0;
           el.play().catch(() => undefined);
+        } else if (autoNextSurahRef.current && st.surahId < 114) {
+          playSurah(st.surahId + 1, st.reciterId);
         } else {
           setAudio((prev) => ({ ...prev, isPlaying: false }));
         }
@@ -1018,12 +1105,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const meta = surahsRef.current.find((s) => s.id === st.surahId);
       if (meta && st.ayahNumber < meta.versesCount) {
         playAyahInternal(st.surahId, st.ayahNumber + 1, st.reciterId, st.mode);
+      } else if (sleepTimerRef.current.mode === 'end_of_surah') {
+        setSleepTimerState({ mode: 'off', minutes: 0, endAt: null });
+        setAudio((prev) => ({ ...prev, isPlaying: false }));
+        showToast(
+          uiLangRef.current === 'bn'
+            ? 'সূরা শেষ — স্লিপ টাইমারে অডিও বিরতি'
+            : 'End of Surah — paused by sleep timer'
+        );
       } else if (st.repeatSurah) {
         if (st.mode === 'surah' && st.surahId !== 1 && st.surahId !== 9) {
           playOpeningBismillah(st.surahId, st.reciterId);
         } else {
           playAyahInternal(st.surahId, 1, st.reciterId, st.mode);
         }
+      } else if (autoNextSurahRef.current && st.surahId < 114) {
+        if (st.mode === 'surah') playSurah(st.surahId + 1, st.reciterId);
+        else playAyahInternal(st.surahId + 1, 1, st.reciterId, st.mode);
       } else {
         setAudio((prev) => ({ ...prev, isPlaying: false }));
       }
@@ -1112,7 +1210,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               lang === 'bn' ? `${localName} এর ওয়াক্ত হয়েছে` : `${localName} Prayer Time`,
               lang === 'bn'
                 ? `${localName} শুরু হয়েছে (${localTime})`
-                : `It is time for ${localName} (${localTime}).`
+                : `It is time for ${localName} (${localTime}).`,
+              settings.alertSoundEnabled
             );
           }
         }
@@ -1126,7 +1225,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             lang === 'bn' ? 'সাহরির শেষ সময় আসন্ন' : 'Sehri Ending Soon',
             lang === 'bn'
               ? `সাহরি শেষ হতে ১০ মিনিট বাকি (${localizeTime(schedule.sehriEnd, lang)})`
-              : `10 minutes until Sehri ends (${schedule.sehriEnd}).`
+              : `10 minutes until Sehri ends (${schedule.sehriEnd}).`,
+            settings.alertSoundEnabled
           );
         }
         const iftarMin = parseClockMin(schedule.iftar);
@@ -1136,7 +1236,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             lang === 'bn' ? 'ইফতারের সময় হয়েছে' : 'Iftar Time',
             lang === 'bn'
               ? `আলহামদুলিল্লাহ! ইফতারের সময় হয়েছে (${localizeTime(schedule.iftar, lang)})`
-              : `It is time for Iftar (${schedule.iftar}).`
+              : `It is time for Iftar (${schedule.iftar}).`,
+            settings.alertSoundEnabled
           );
         }
       }
@@ -1151,7 +1252,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             lang === 'bn' ? 'কুরআন তিলাওয়াতের সময়' : 'Daily Quran Reminder',
             lang === 'bn'
               ? 'আজকের তিলাওয়াত ও অধ্যয়ন শুরু করুন।'
-              : 'Take a peaceful moment for your daily Quran reading.'
+              : 'Take a peaceful moment for your daily Quran reading.',
+            settings.alertSoundEnabled
           );
         }
       }
@@ -1163,6 +1265,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [
     settings.prayerAlertsEnabled,
     settings.sehriIftarAlertsEnabled,
+    settings.alertSoundEnabled,
     settings.remindersEnabled,
     settings.reminderTime,
     settings.prayerLocation,
@@ -1170,6 +1273,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     settings.asrSchool,
     settings.uiLanguage,
   ]);
+
+  // Keep native Android Capacitor local notifications synced (no-op on web)
+  useEffect(() => {
+    syncNativePrayerNotifications(settings).catch(() => undefined);
+  }, [settings]);
 
   // Android back-button / browser popstate handling
   useEffect(() => {
@@ -1288,6 +1396,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setHifzLoop,
       setAudioSpeed,
       playWordAudio,
+      sleepTimer,
+      setSleepTimer,
       toastMessage,
       showToast,
       replaceAllUserData,
@@ -1350,6 +1460,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setHifzLoop,
       setAudioSpeed,
       playWordAudio,
+      sleepTimer,
+      setSleepTimer,
       toastMessage,
       showToast,
       replaceAllUserData,

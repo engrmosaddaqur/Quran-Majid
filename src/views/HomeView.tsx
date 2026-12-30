@@ -3,13 +3,16 @@ import {
   ArrowRight,
   Bookmark,
   BookOpen,
+  Clock,
   Compass,
   GraduationCap,
   Headphones,
   Loader2,
+  Moon,
   Play,
   ScrollText,
   Search,
+  SunMoon,
   Timer,
   Volume2,
 } from 'lucide-react';
@@ -245,6 +248,121 @@ export const HomeView: React.FC = () => {
           </button>
         </div>
       </section>
+
+      {/* Contextual Time-Aware Reminders Strip */}
+      {(() => {
+        const hour = now.getHours();
+        const isFriday = now.getDay() === 5;
+        const isNight = hour >= 18 || hour < 4;
+        const isMorning = hour >= 4 && hour < 12;
+        const isEvening = hour >= 15 && hour < 20;
+        let hifzDueCount = 0;
+        try {
+          const raw = localStorage.getItem('qm_hifz_tracker_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw) as Record<string, { status?: string; lastReviewedAt?: number }>;
+            for (const entry of Object.values(parsed)) {
+              if (
+                entry?.status === 'memorized' &&
+                (!entry.lastReviewedAt || Date.now() - entry.lastReviewedAt >= 7 * 86_400_000)
+              ) {
+                hifzDueCount += 1;
+              }
+            }
+          }
+        } catch {
+          // ignore
+        }
+
+        const items: Array<{
+          key: string;
+          label: string;
+          sub: string;
+          icon: React.ComponentType<{ className?: string }>;
+          onClick: () => void;
+          gold?: boolean;
+        }> = [];
+
+        if (isFriday) {
+          items.push({
+            key: 'kahf',
+            label: settings.uiLanguage === 'bn' ? 'জুমার সুন্নাত: সূরা কাহফ' : 'Friday Sunnah: Surah Al-Kahf',
+            sub: settings.uiLanguage === 'bn' ? 'নূর ও বরকতের জন্য তিলাওয়াত করুন' : 'Open Surah 18 in Reader',
+            icon: BookOpen,
+            gold: true,
+            onClick: () => openSurah(18, 1),
+          });
+        }
+        if (isNight) {
+          items.push({
+            key: 'mulk',
+            label: settings.uiLanguage === 'bn' ? 'রাতের আমল: সূরা আল-মুলক' : 'Nightly Sunnah: Surah Al-Mulk',
+            sub: settings.uiLanguage === 'bn' ? 'ঘুমানোর আগে তিলাওয়াত করুন' : 'Open Surah 67 in Reader',
+            icon: Moon,
+            gold: true,
+            onClick: () => openSurah(67, 1),
+          });
+        }
+        if (isMorning || isEvening) {
+          items.push({
+            key: 'adhkar',
+            label:
+              settings.uiLanguage === 'bn'
+                ? isMorning
+                  ? 'সকালের মাসনূন আযকার'
+                  : 'সন্ধ্যার মাসনূন আযকার'
+                : isMorning
+                ? 'Morning Adhkar'
+                : 'Evening Adhkar',
+            sub: settings.uiLanguage === 'bn' ? 'কাউন্টারসহ জিকির শুরু করুন' : 'Open daily counter',
+            icon: SunMoon,
+            onClick: () => {
+              setToolsSubTab('adhkar');
+              setActiveTab('tools');
+            },
+          });
+        }
+        if (hifzDueCount > 0) {
+          items.push({
+            key: 'hifz',
+            label:
+              settings.uiLanguage === 'bn'
+                ? `${formatNumber(hifzDueCount, 'bn')}টি সূরা রিভিশন বাকি`
+                : `${hifzDueCount} Surah${hifzDueCount === 1 ? '' : 's'} due for Hifz revision`,
+            sub: settings.uiLanguage === 'bn' ? 'হিফয ট্র্যাকার খুলুন' : 'Open Hifz Tracker',
+            icon: Clock,
+            onClick: () => setActiveTab('bookmarks'),
+          });
+        }
+        if (items.length === 0) return null;
+        return (
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {items.map((it) => {
+              const Icon = it.icon;
+              return (
+                <button
+                  key={it.key}
+                  type="button"
+                  onClick={it.onClick}
+                  className={`rounded-xl px-4 py-3 border flex items-center gap-3 text-left transition-colors cursor-pointer ${
+                    it.gold
+                      ? 'border-[var(--qm-gold-line)] bg-[var(--qm-gold-soft)]/45 hover:bg-[var(--qm-gold-soft)]/70'
+                      : 'border-[var(--qm-border)] bg-[var(--qm-surface)] hover:bg-[var(--qm-surface-alt)]'
+                  }`}
+                >
+                  <span className="w-8 h-8 rounded-lg bg-[var(--qm-surface)] border border-[var(--qm-border)] flex items-center justify-center shrink-0 text-[var(--qm-primary)]">
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[var(--qm-ink)] truncate">{it.label}</p>
+                    <p className="text-[11px] text-[var(--qm-ink-muted)] truncate">{it.sub}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </section>
+        );
+      })()}
 
       {/* Primary Hero Split: Continue Reading + Prayer/Qibla Overview */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">

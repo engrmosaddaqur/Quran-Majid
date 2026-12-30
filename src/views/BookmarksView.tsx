@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Bookmark,
   Check,
+  Download,
   FolderPlus,
   History,
   StickyNote,
@@ -19,6 +20,8 @@ import {
 import { localizeWeekdayShort } from '../lib/islamicTools';
 import { t } from '../lib/i18n';
 import { CircularProgressRing } from '../components/Ornaments';
+import { HifzTracker } from '../components/HifzTracker';
+import { daysSinceLastBackup, downloadNotesAndBookmarksMarkdown } from '../lib/backupUtils';
 
 export const BookmarksView: React.FC = () => {
   const {
@@ -42,7 +45,8 @@ export const BookmarksView: React.FC = () => {
 
   const lang = settings.uiLanguage;
   const tr = t(lang);
-  const [tab, setTab] = useState<'bookmarks' | 'notes' | 'routine'>('bookmarks');
+  const [tab, setTab] = useState<'bookmarks' | 'notes' | 'routine' | 'hifz'>('bookmarks');
+  const backupAgeDays = daysSinceLastBackup();
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
   const [newFolderName, setNewFolderName] = useState('');
   const [goalDraft, setGoalDraft] = useState<string | null>(null);
@@ -107,29 +111,60 @@ export const BookmarksView: React.FC = () => {
               : lang === 'ar'
               ? 'تُحفظ خصوصيتك محلياً على جهازك. يمكنك التصدير في أي وقت من الإعدادات.'
               : 'Stored privately on your device by default. Export anytime from Settings.'}
+            {' · '}
+            <span className={backupAgeDays === null || backupAgeDays >= 14 ? 'text-[var(--qm-gold)] font-medium' : ''}>
+              {backupAgeDays === null
+                ? lang === 'bn'
+                  ? 'এখনও ব্যাকআপ নেওয়া হয়নি'
+                  : 'No backup yet'
+                : backupAgeDays === 0
+                ? lang === 'bn'
+                  ? 'সর্বশেষ ব্যাকআপ: আজ'
+                  : 'Last backup: Today'
+                : lang === 'bn'
+                ? `সর্বশেষ ব্যাকআপ: ${formatNumber(backupAgeDays, 'bn')} দিন আগে`
+                : `Last backup: ${backupAgeDays}d ago`}
+            </span>
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg w-fit">
-          {(
-            [
-              ['bookmarks', `${tr.bookmarkLabel} (${formatNumber(bookmarks.length, lang)})`],
-              ['notes', `${tr.manageNotesLabel} (${formatNumber(notesList.length, lang)})`],
-              ['routine', lang === 'bn' ? 'লক্ষ্য ও খতম' : lang === 'ar' ? 'الأهداف والختم' : 'Goals & Khatam'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              onClick={() => setTab(id)}
-              className={`px-3.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                tab === id
-                  ? 'bg-[var(--qm-surface)] text-[var(--qm-primary)] shadow-sm'
-                  : 'text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              downloadNotesAndBookmarksMarkdown(bookmarks, folders, notes, surahs);
+              showToast(
+                lang === 'bn' ? 'নোট ও বুকমার্ক Markdown (.md) হিসেবে সংরক্ষিত হয়েছে' : 'Exported notes & bookmarks as Markdown (.md)'
+              );
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--qm-border-strong)] text-xs font-medium text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)] whitespace-nowrap cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-[var(--qm-primary)]" />
+            {lang === 'bn' ? 'নোট (.md)' : 'Export .md'}
+          </button>
+
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--qm-surface-alt)] rounded-lg w-fit">
+            {(
+              [
+                ['bookmarks', `${tr.bookmarkLabel} (${formatNumber(bookmarks.length, lang)})`],
+                ['notes', `${tr.manageNotesLabel} (${formatNumber(notesList.length, lang)})`],
+                ['routine', lang === 'bn' ? 'লক্ষ্য ও খতম' : lang === 'ar' ? 'الأهداف والختم' : 'Goals & Khatam'],
+                ['hifz', lang === 'bn' ? 'হিফয' : lang === 'ar' ? 'الحفظ' : 'Hifz'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                onClick={() => setTab(id)}
+                className={`px-3.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  tab === id
+                    ? 'bg-[var(--qm-surface)] text-[var(--qm-primary)] shadow-sm'
+                    : 'text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -599,6 +634,9 @@ export const BookmarksView: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* HIFZ MEMORIZATION & REVISION TRACKER */}
+      {tab === 'hifz' && <HifzTracker />}
     </div>
   );
 };

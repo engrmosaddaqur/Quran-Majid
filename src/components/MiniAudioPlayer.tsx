@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronUp,
   Loader2,
+  Moon,
   Pause,
   Play,
   RotateCcw,
@@ -49,9 +50,27 @@ export const MiniAudioPlayer: React.FC = () => {
     openSurah,
     setActiveTab,
     settings,
+    sleepTimer,
+    setSleepTimer,
   } = useApp();
   const lang = settings.uiLanguage;
   const tr = t(lang);
+
+  const [sleepMenuOpen, setSleepMenuOpen] = useState(false);
+  const [sleepRemainingSec, setSleepRemainingSec] = useState(0);
+
+  useEffect(() => {
+    if (sleepTimer.mode !== 'minutes' || !sleepTimer.endAt) {
+      setSleepRemainingSec(0);
+      return;
+    }
+    const update = () => {
+      setSleepRemainingSec(Math.max(0, Math.ceil((sleepTimer.endAt! - Date.now()) / 1000)));
+    };
+    update();
+    const id = window.setInterval(update, 1000);
+    return () => window.clearInterval(id);
+  }, [sleepTimer.mode, sleepTimer.endAt]);
 
   const [peekOpen, setPeekOpen] = useState<boolean>(() => {
     try {
@@ -377,24 +396,93 @@ export const MiniAudioPlayer: React.FC = () => {
             <RotateCcw className="w-4 h-4" />
           </button>
 
-          {/* Prominent, easy-to-tap Pause / Continue Primary Control */}
+          {/* Compact Sleep Timer button + popover */}
+          <div className="relative">
+            <button
+              onClick={() => setSleepMenuOpen((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 min-h-[40px] min-w-[34px] justify-center rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                sleepTimer.mode !== 'off'
+                  ? 'bg-[var(--qm-gold-soft)] text-[var(--qm-gold)] border border-[var(--qm-gold-line)]'
+                  : 'text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] hover:text-[var(--qm-primary)]'
+              }`}
+              aria-label={lang === 'bn' ? 'স্লিপ টাইমার' : 'Sleep timer'}
+              title={lang === 'bn' ? 'স্লিপ টাইমার' : 'Sleep timer'}
+            >
+              <Moon className="w-3.5 h-3.5" />
+              {sleepTimer.mode === 'minutes' && (
+                <span className="tabular-nums hidden sm:inline">{formatClock(sleepRemainingSec)}</span>
+              )}
+              {sleepTimer.mode === 'end_of_surah' && (
+                <span className="hidden sm:inline">{lang === 'bn' ? 'সূরা' : 'End'}</span>
+              )}
+            </button>
+            {sleepMenuOpen && (
+              <div className="absolute right-0 bottom-12 z-50 w-44 rounded-xl qm-card p-1.5 shadow-xl text-xs space-y-0.5">
+                <p className="px-2.5 py-1 text-[10px] font-semibold text-[var(--qm-gold)]">
+                  {lang === 'bn' ? 'স্লিপ টাইমার' : lang === 'ar' ? 'مؤقت النوم' : 'Sleep Timer'}
+                </p>
+                {([15, 30, 45, 60] as const).map((mins) => (
+                  <button
+                    key={mins}
+                    onClick={() => {
+                      setSleepTimer('minutes', mins);
+                      setSleepMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--qm-surface-alt)] cursor-pointer ${
+                      sleepTimer.mode === 'minutes' && sleepTimer.minutes === mins
+                        ? 'text-[var(--qm-primary)] font-semibold bg-[var(--qm-primary-soft)]'
+                        : 'text-[var(--qm-ink)]'
+                    }`}
+                  >
+                    {formatNumber(mins, lang)} {lang === 'bn' ? 'মিনিট' : lang === 'ar' ? 'دقيقة' : 'min'}
+                  </button>
+                ))}
+                <button
+                  onClick={() => {
+                    setSleepTimer('end_of_surah');
+                    setSleepMenuOpen(false);
+                  }}
+                  className={`w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--qm-surface-alt)] cursor-pointer ${
+                    sleepTimer.mode === 'end_of_surah'
+                      ? 'text-[var(--qm-primary)] font-semibold bg-[var(--qm-primary-soft)]'
+                      : 'text-[var(--qm-ink)]'
+                  }`}
+                >
+                  {lang === 'bn' ? 'সূরা শেষে বন্ধ' : lang === 'ar' ? 'نهاية السورة' : 'End of Surah'}
+                </button>
+                {sleepTimer.mode !== 'off' && (
+                  <button
+                    onClick={() => {
+                      setSleepTimer('off');
+                      setSleepMenuOpen(false);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] border-t border-[var(--qm-border)] mt-1 cursor-pointer"
+                  >
+                    {lang === 'bn' ? 'টাইমার বন্ধ করুন' : lang === 'ar' ? 'إيقاف المؤقت' : 'Turn Off'}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Prominent, easy-to-tap Pause / Continue Primary Icon Control */}
           <button
             onClick={togglePlayPause}
-            className={`min-h-[44px] px-3.5 sm:px-4 rounded-xl inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap ${
+            className={`w-11 h-11 rounded-full inline-flex items-center justify-center shadow-sm transition-all active:scale-[0.96] cursor-pointer shrink-0 ${
               audio.isPlaying
                 ? 'bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] hover:bg-[var(--qm-primary-hover)]'
                 : 'bg-[var(--qm-gold)] text-[#141715] hover:opacity-95'
             }`}
             aria-label={audio.isPlaying ? pauseText : continueText}
+            title={audio.isPlaying ? pauseText : continueText}
           >
             {audio.isLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              <Loader2 className="w-5 h-5 animate-spin shrink-0" />
             ) : audio.isPlaying ? (
-              <Pause className="w-4 h-4 shrink-0" />
+              <Pause className="w-5 h-5 shrink-0" />
             ) : (
-              <Play className="w-4 h-4 shrink-0" />
+              <Play className="w-5 h-5 shrink-0 ml-0.5" />
             )}
-            <span>{audio.isPlaying ? pauseText : continueText}</span>
           </button>
 
           <button
