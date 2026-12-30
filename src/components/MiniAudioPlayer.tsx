@@ -1,16 +1,31 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
   Loader2,
   Pause,
   Play,
+  RotateCcw,
   SkipBack,
   SkipForward,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { RECITERS, formatNumber, getDisplayAyahInfo } from '../lib/catalog';
+import {
+  RECITERS,
+  formatNumber,
+  getArabicFontClass,
+  getDisplayArabicText,
+  getDisplayAyahInfo,
+} from '../lib/catalog';
+import { getBengaliPronunciation } from '../lib/bnTranslit';
+import { fetchSurahAyahs } from '../lib/quranApi';
 import { t } from '../lib/i18n';
+import type { AyahData } from '../types/quran';
 import { WaveformBars } from './Ornaments';
+
+const PEEK_STORAGE_KEY = 'qm_player_verse_peek_v1';
 
 function formatClock(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '0:00';
@@ -23,11 +38,14 @@ export const MiniAudioPlayer: React.FC = () => {
   const {
     audio,
     surahs,
+    bnTranslitMap,
     togglePlayPause,
     stopAudio,
     nextAyah,
     prevAyah,
     seekAudio,
+    playAyah,
+    playSurah,
     openSurah,
     setActiveTab,
     settings,
@@ -35,114 +53,365 @@ export const MiniAudioPlayer: React.FC = () => {
   const lang = settings.uiLanguage;
   const tr = t(lang);
 
-  const visible = audio.isPlaying || audio.duration > 0 || audio.isLoading || Boolean(audio.error);
+  const [peekOpen, setPeekOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(PEEK_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [peekAyah, setPeekAyah] = useState<AyahData | null>(null);
+  const [peekLoading, setPeekLoading] = useState(false);
+
+  // Stay visible throughout the whole audio session (playing, paused, loading, or between ayahs)
+  const visible =
+    audio.isPlaying ||
+    audio.isLoading ||
+    audio.duration > 0 ||
+    audio.ayahNumber > 0 ||
+    audio.isBismillah ||
+    Boolean(audio.error);
+
+  const togglePeek = () => {
+    setPeekOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(PEEK_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!visible || !peekOpen) return;
+    let alive = true;
+    const targetSurah = audio.isBismillah ? 1 : audio.surahId;
+    const targetAyah = audio.isBismillah ? 1 : Math.max(1, audio.ayahNumber || 1);
+
+    setPeekLoading(true);
+    fetchSurahAyahs(targetSurah, settings.bnEditionId, settings.enEditionId)
+      .then((list) => {
+        if (!alive) return;
+        setPeekAyah(list.find((a) => a.ayahNumber === targetAyah) || list[0] || null);
+      })
+      .catch(() => {
+        if (alive) setPeekAyah(null);
+      })
+      .finally(() => {
+        if (alive) setPeekLoading(false);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [
+    visible,
+    peekOpen,
+    audio.surahId,
+    audio.ayahNumber,
+    audio.isBismillah,
+    settings.bnEditionId,
+    settings.enEditionId,
+  ]);
+
   if (!visible) return null;
 
   const surah = surahs.find((s) => s.id === audio.surahId);
   const reciter = RECITERS.find((r) => r.id === audio.reciterId);
-  const progressPct = audio.duration > 0 ? Math.min(100, (audio.currentTime / audio.duration) * 100) : 0;
+  const progressPct =
+    audio.duration > 0 ? Math.min(100, (audio.currentTime / audio.duration) * 100) : 0;
+
+  const pauseText =
+    lang === 'bn' ? 'বিরতি' : lang === 'ar' ? 'إيقاف' : 'Pause';
+  const continueText =
+    lang === 'bn' ? 'চালিয়ে যান' : lang === 'ar' ? 'متابعة' : 'Continue';
+  const replayLabel =
+    lang === 'bn' ? 'পুনরায় শুনুন' : lang === 'ar' ? 'إعادة الآية' : 'Replay ayah';
+  const peekLabel =
+    lang === 'bn'
+      ? peekOpen
+        ? 'অর্থ লুকান'
+        : 'আরবি ও অর্থ'
+      : lang === 'ar'
+      ? peekOpen
+        ? 'إخفاء الآية'
+        : 'الآية والمعنى'
+      : peekOpen
+      ? 'Hide Ayah'
+      : 'Ayah & Meaning';
+
+  const statusText = audio.error
+    ? audio.error
+    : audio.isLoading
+    ? lang === 'bn'
+      ? 'অডিও লোড হচ্ছে…'
+      : lang === 'ar'
+      ? 'جارٍ التحميل…'
+      : 'Loading audio…'
+    : !audio.isPlaying
+    ? lang === 'bn'
+      ? 'বিরতি · পড়ে আবার শুরু করুন'
+      : lang === 'ar'
+      ? 'متوقف مؤقتاً · اقرأ ثم تابع'
+      : 'Paused · Read & tap Continue'
+    : lang === 'bn'
+    ? reciter?.nameBn || 'যাচাইকৃত কারী'
+    : reciter?.name || 'Verified Reciter';
+
+  const handleReplay = () => {
+    if (audio.duration > 0 && audio.ayahNumber > 0) {
+      seekAudio(0);
+      if (!audio.isPlaying) togglePlayPause();
+      return;
+    }
+    if (audio.isBismillah) {
+      playSurah(audio.surahId, audio.reciterId);
+    } else if (audio.ayahNumber > 0) {
+      playAyah(audio.surahId, audio.ayahNumber, audio.reciterId);
+    } else {
+      playSurah(audio.surahId, audio.reciterId);
+    }
+  };
+
+  const dispInfo = !audio.isBismillah && audio.ayahNumber > 0
+    ? getDisplayAyahInfo(audio.surahId, audio.ayahNumber)
+    : null;
+
+  const peekArabic = peekAyah
+    ? getDisplayArabicText(peekAyah, settings.arabicFont)
+    : '';
+  const peekPron =
+    peekAyah && settings.showTransliteration
+      ? getBengaliPronunciation(peekAyah.verseKey, peekArabic, bnTranslitMap).text
+      : '';
 
   return (
-    <div className="fixed bottom-15 md:bottom-0 left-0 right-0 z-30 border-t border-[var(--qm-gold-line)] bg-[var(--qm-surface)]/97 backdrop-blur-md shadow-xl">
-      {/* Ultra-thin live progress hairline */}
-      <div className="h-[2px] w-full bg-[var(--qm-surface-alt)] overflow-hidden">
+    <div
+      className="fixed bottom-[calc(60px+env(safe-area-inset-bottom,0px))] md:bottom-0 left-0 right-0 z-40 border-t border-[var(--qm-gold-line)] bg-[var(--qm-surface)]/98 backdrop-blur-lg shadow-[0_-8px_28px_rgba(6,38,30,0.14)]"
+      role="region"
+      aria-label={lang === 'bn' ? 'অডিও প্লেয়ার নিয়ন্ত্রণ' : 'Audio playback controls'}
+    >
+      {/* Expandable Live Arabic + Bangla Meaning Peek Sheet */}
+      {peekOpen && (
+        <div className="border-b border-[var(--qm-border)] bg-[var(--qm-bg)]/95 max-h-[42vh] overflow-y-auto">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-[var(--qm-gold)]">
+                {surah
+                  ? lang === 'bn'
+                    ? surah.nameBengali
+                    : surah.nameSimple
+                  : `${lang === 'bn' ? 'সূরা' : 'Surah'} ${formatNumber(audio.surahId, lang)}`}
+                {audio.isBismillah || dispInfo?.isOpeningBismillah
+                  ? ` · ${tr.bismillahLabel}`
+                  : dispInfo
+                  ? ` · ${lang === 'bn' ? 'আয়াত' : lang === 'ar' ? 'الآية' : 'Ayah'} ${formatNumber(dispInfo.label, lang)}`
+                  : ''}
+              </p>
+              <button
+                onClick={() =>
+                  audio.isBismillah
+                    ? setActiveTab('audio')
+                    : openSurah(audio.surahId, Math.max(1, audio.ayahNumber || 1))
+                }
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--qm-primary)] hover:underline cursor-pointer"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                {tr.openReader}
+              </button>
+            </div>
+
+            {peekLoading && !peekAyah ? (
+              <div className="py-4 flex items-center justify-center gap-2 text-xs text-[var(--qm-ink-muted)]">
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--qm-primary)]" />
+                {tr.loadingVerse}
+              </div>
+            ) : peekAyah ? (
+              <div className="space-y-2.5">
+                <p
+                  className={`arabic-text ${getArabicFontClass(settings.arabicFont)} text-right text-[var(--qm-ink)] leading-[2.2]`}
+                  style={{ fontSize: `${Math.max(22, Math.min(30, settings.arabicFontSize - 2))}px` }}
+                  lang="ar"
+                >
+                  {peekArabic}
+                </p>
+                {peekPron && (
+                  <p className="font-bengali text-[13px] text-[var(--qm-primary)] leading-relaxed">
+                    <span className="font-semibold text-[var(--qm-gold)] mr-1">
+                      {lang === 'en' ? 'Pronunciation:' : 'উচ্চারণ:'}
+                    </span>
+                    {peekPron}
+                  </p>
+                )}
+                {peekAyah.translationBn && (
+                  <p className="font-bengali text-sm text-[var(--qm-ink)] leading-relaxed" lang="bn">
+                    {peekAyah.translationBn}
+                  </p>
+                )}
+                {(settings.languageMode === 'ar-en' || settings.languageMode === 'ar-bn-en') &&
+                  peekAyah.translationEn && (
+                    <p className="text-xs text-[var(--qm-ink-muted)] leading-relaxed" lang="en">
+                      {peekAyah.translationEn}
+                    </p>
+                  )}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {/* Interactive Slim Progress Scrubber (works on both mobile & desktop) */}
+      <div className="relative h-2 w-full bg-[var(--qm-surface-alt)] group">
         <div
           className="h-full bg-gradient-to-r from-[var(--qm-primary)] via-[var(--qm-gold)] to-[var(--qm-primary)] transition-[width] duration-150"
           style={{ width: `${progressPct}%` }}
         />
+        <input
+          type="range"
+          min={0}
+          max={audio.duration || 100}
+          value={Math.min(audio.currentTime, audio.duration || 100)}
+          onChange={(e) => seekAudio(Number(e.target.value))}
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          aria-label={lang === 'bn' ? 'অডিও অগ্রগতি' : 'Audio progress'}
+        />
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-3 sm:gap-5">
-        <div className="hidden sm:flex text-[var(--qm-primary)] shrink-0">
-          <WaveformBars active={audio.isPlaying} />
+      {/* Main Dock Controls */}
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2.5 sm:gap-4">
+        {/* Track Info & Tap-to-Expand */}
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="hidden sm:flex text-[var(--qm-primary)] shrink-0">
+            <WaveformBars active={audio.isPlaying} />
+          </div>
+
+          <button
+            onClick={() =>
+              audio.isBismillah
+                ? setActiveTab('audio')
+                : audio.ayahNumber > 0
+                ? openSurah(audio.surahId, audio.ayahNumber)
+                : setActiveTab('audio')
+            }
+            className="min-w-0 flex-1 text-left cursor-pointer"
+          >
+            <p className="text-sm font-semibold text-[var(--qm-ink)] truncate">
+              {surah
+                ? lang === 'bn'
+                  ? surah.nameBengali
+                  : surah.nameSimple
+                : `${lang === 'bn' ? 'সূরা' : 'Surah'} ${formatNumber(audio.surahId, lang)}`}
+              {audio.isBismillah
+                ? ` · ${tr.bismillahLabel}`
+                : dispInfo
+                ? dispInfo.isOpeningBismillah
+                  ? ` · ${tr.bismillahLabel}`
+                  : ` · ${lang === 'bn' ? 'আয়াত' : lang === 'ar' ? 'الآية' : 'Ayah'} ${formatNumber(dispInfo.label, lang)}`
+                : ` · ${tr.fullSurahRecitation}`}
+            </p>
+            <p
+              className={`text-[11px] truncate ${
+                !audio.isPlaying && !audio.isLoading && !audio.error
+                  ? 'text-[var(--qm-gold)] font-medium'
+                  : 'text-[var(--qm-ink-muted)]'
+              }`}
+            >
+              {statusText}
+            </p>
+          </button>
         </div>
 
-        <button
-          onClick={() =>
-            audio.isBismillah
-              ? setActiveTab('audio')
-              : audio.ayahNumber > 0
-              ? openSurah(audio.surahId, audio.ayahNumber)
-              : setActiveTab('audio')
-          }
-          className="min-w-0 flex-1 text-left cursor-pointer"
-        >
-          <p className="text-sm font-semibold text-[var(--qm-ink)] truncate">
-            {surah
-              ? lang === 'bn'
-                ? surah.nameBengali
-                : surah.nameSimple
-              : `${lang === 'bn' ? 'সূরা' : 'Surah'} ${formatNumber(audio.surahId, lang)}`}
-            {audio.isBismillah
-              ? ` · ${tr.bismillahLabel}`
-              : audio.ayahNumber > 0
-              ? (() => {
-                  const info = getDisplayAyahInfo(audio.surahId, audio.ayahNumber);
-                  return info.isOpeningBismillah
-                    ? ` · ${tr.bismillahLabel}`
-                    : ` · ${lang === 'bn' ? 'আয়াত' : lang === 'ar' ? 'الآية' : 'Ayah'} ${formatNumber(info.label, lang)}`;
-                })()
-              : ` · ${tr.fullSurahRecitation}`}
-          </p>
-          <p className="text-xs text-[var(--qm-ink-muted)] truncate">
-            {audio.error
-              ? audio.error
-              : lang === 'bn'
-              ? reciter?.nameBn || 'যাচাইকৃত কারী'
-              : reciter?.name || 'Verified Reciter'}
-          </p>
-        </button>
-
-        <div className="hidden sm:flex items-center gap-2.5 w-56 lg:w-72">
-          <span className="text-[11px] text-[var(--qm-ink-muted)] tabular-nums w-9 text-right">
-            {formatClock(audio.currentTime)}
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={audio.duration || 100}
-            value={Math.min(audio.currentTime, audio.duration || 100)}
-            onChange={(e) => seekAudio(Number(e.target.value))}
-            className="qm-range flex-1"
-            aria-label="Audio progress"
-          />
-          <span className="text-[11px] text-[var(--qm-ink-muted)] tabular-nums w-9">
-            {formatClock(audio.duration)}
-          </span>
+        {/* Desktop Time Readout */}
+        <div className="hidden lg:flex items-center gap-1.5 text-[11px] text-[var(--qm-ink-muted)] tabular-nums shrink-0">
+          <span>{formatClock(audio.currentTime)}</span>
+          <span aria-hidden="true">/</span>
+          <span>{formatClock(audio.duration)}</span>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        {/* Transport & Comfortable Pause/Continue Action */}
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <button
+            onClick={togglePeek}
+            className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 min-h-[38px] rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              peekOpen
+                ? 'border-[var(--qm-gold-line)] bg-[var(--qm-gold-soft)]/50 text-[var(--qm-ink)]'
+                : 'border-[var(--qm-border-strong)] text-[var(--qm-ink-muted)] hover:text-[var(--qm-ink)] hover:bg-[var(--qm-surface-alt)]'
+            }`}
+            aria-expanded={peekOpen}
+            aria-label={peekLabel}
+          >
+            {peekOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+            <span>{peekLabel}</span>
+          </button>
+
+          <button
+            onClick={togglePeek}
+            className={`sm:hidden p-2 min-h-[40px] min-w-[36px] rounded-lg border flex items-center justify-center cursor-pointer ${
+              peekOpen
+                ? 'border-[var(--qm-gold-line)] bg-[var(--qm-gold-soft)]/50 text-[var(--qm-primary)]'
+                : 'border-[var(--qm-border)] text-[var(--qm-ink-muted)]'
+            }`}
+            aria-expanded={peekOpen}
+            aria-label={peekLabel}
+            title={peekLabel}
+          >
+            {peekOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+          </button>
+
           <button
             onClick={prevAyah}
-            className="p-2 rounded-lg text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] hover:text-[var(--qm-ink)] transition-colors cursor-pointer"
-            aria-label="Previous"
+            className="hidden sm:inline-flex p-2 min-h-[40px] min-w-[40px] rounded-lg items-center justify-center text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] hover:text-[var(--qm-ink)] transition-colors cursor-pointer"
+            aria-label={lang === 'bn' ? 'পূর্ববর্তী আয়াত' : 'Previous'}
           >
             <SkipBack className="w-4 h-4" />
           </button>
+
+          <button
+            onClick={handleReplay}
+            className="hidden md:inline-flex p-2 min-h-[40px] min-w-[40px] rounded-lg items-center justify-center text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] hover:text-[var(--qm-primary)] transition-colors cursor-pointer"
+            aria-label={replayLabel}
+            title={replayLabel}
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
+
+          {/* Prominent, easy-to-tap Pause / Continue Primary Control */}
           <button
             onClick={togglePlayPause}
-            className="w-9 h-9 rounded-full bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] hover:bg-[var(--qm-primary-hover)] flex items-center justify-center transition-colors shadow-sm cursor-pointer"
-            aria-label={audio.isPlaying ? 'Pause' : 'Play'}
+            className={`min-h-[44px] px-3.5 sm:px-4 rounded-xl inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap ${
+              audio.isPlaying
+                ? 'bg-[var(--qm-primary)] text-[var(--qm-primary-ink)] hover:bg-[var(--qm-primary-hover)]'
+                : 'bg-[var(--qm-gold)] text-[#141715] hover:opacity-95'
+            }`}
+            aria-label={audio.isPlaying ? pauseText : continueText}
           >
             {audio.isLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             ) : audio.isPlaying ? (
-              <Pause className="w-4 h-4" />
+              <Pause className="w-4 h-4 shrink-0" />
             ) : (
-              <Play className="w-4 h-4 ml-0.5" />
+              <Play className="w-4 h-4 shrink-0" />
             )}
+            <span>{audio.isPlaying ? pauseText : continueText}</span>
           </button>
+
           <button
             onClick={nextAyah}
-            className="p-2 rounded-lg text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] hover:text-[var(--qm-ink)] transition-colors cursor-pointer"
-            aria-label="Next"
+            className="p-2 min-h-[40px] min-w-[36px] rounded-lg flex items-center justify-center text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] hover:text-[var(--qm-ink)] transition-colors cursor-pointer"
+            aria-label={lang === 'bn' ? 'পরবর্তী আয়াত' : 'Next'}
           >
             <SkipForward className="w-4 h-4" />
           </button>
+
+          {/* Visually separated Close button so users never hit Close by mistake when pausing */}
+          <span className="h-6 w-px bg-[var(--qm-border-strong)] mx-0.5 hidden sm:block" aria-hidden="true" />
           <button
             onClick={stopAudio}
-            className="p-2 rounded-lg text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] hover:text-[var(--qm-ink)] transition-colors cursor-pointer"
-            aria-label="Close player"
+            className="p-2 min-h-[40px] min-w-[34px] rounded-lg flex items-center justify-center text-[var(--qm-ink-muted)] hover:bg-[var(--qm-surface-alt)] hover:text-[var(--qm-ink)] transition-colors cursor-pointer"
+            aria-label={lang === 'bn' ? 'প্লেয়ার বন্ধ করুন' : 'Close player'}
+            title={lang === 'bn' ? 'প্লেয়ার বন্ধ করুন' : 'Close player'}
           >
             <X className="w-4 h-4" />
           </button>

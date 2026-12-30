@@ -35,6 +35,7 @@ import {
   formatCountdownHMS,
   formatLocalizedNumber,
   formatMinutesDelta,
+  getBanglaDateFormatted,
   getHijriDateFormatted,
   getNextFastEvent,
   localizeCityName,
@@ -80,6 +81,10 @@ export const HomeView: React.FC = () => {
   const hijri = useMemo(
     () => getHijriDateFormatted(now, settings.uiLanguage, settings.hijriAdjustmentDays),
     [now, settings.uiLanguage, settings.hijriAdjustmentDays]
+  );
+  const banglaDate = useMemo(
+    () => getBanglaDateFormatted(now, settings.uiLanguage),
+    [now, settings.uiLanguage]
   );
 
   const prayer = useMemo(
@@ -214,13 +219,19 @@ export const HomeView: React.FC = () => {
             </p>
             <h1
               ref={hijriRef}
-              className="font-display text-3xl sm:text-4xl font-semibold text-[var(--qm-ink)] mt-0.5 leading-tight sm:whitespace-nowrap"
+              className="font-display text-3xl sm:text-[2.5rem] font-semibold text-[var(--qm-ink)] mt-0.5 leading-tight sm:whitespace-nowrap"
             >
               {hijri.formatted}
             </h1>
           </div>
-          <p className="text-xs text-[var(--qm-ink-muted)] mt-1">
+          <p className="text-[22px] sm:text-2xl font-medium text-[var(--qm-ink)]/90 mt-2 leading-snug">
             {hijri.gregorian}
+          </p>
+          <p
+            className="text-[22px] sm:text-2xl font-medium font-bengali text-[var(--qm-primary)] mt-1 leading-snug"
+            lang={settings.uiLanguage === 'ar' ? 'ar' : settings.uiLanguage === 'bn' ? 'bn' : 'en'}
+          >
+            {banglaDate.formatted}
           </p>
         </div>
         <div className="flex items-center justify-center gap-2.5 shrink-0">

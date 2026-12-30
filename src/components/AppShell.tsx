@@ -37,7 +37,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     { id: 'bookmarks', label: tr.navBookmarks, icon: Bookmark },
   ];
 
-  const hasMiniPlayer = audio.isPlaying || audio.duration > 0 || audio.isLoading || Boolean(audio.error);
+  const hasMiniPlayer =
+    audio.isPlaying ||
+    audio.isLoading ||
+    audio.duration > 0 ||
+    audio.ayahNumber > 0 ||
+    audio.isBismillah ||
+    Boolean(audio.error);
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--qm-bg)] text-[var(--qm-ink)] transition-colors duration-200">
@@ -130,7 +136,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <main
         key={activeTab}
         className={`flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 qm-animate-in ${
-          hasMiniPlayer ? 'pb-40 md:pb-24' : 'pb-24 md:pb-12'
+          hasMiniPlayer ? 'pb-48 md:pb-28' : 'pb-24 md:pb-12'
         }`}
       >
         {children}
@@ -196,7 +202,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {!isOnline && (
         <div
           className={`fixed left-4 z-50 inline-flex items-center gap-2 rounded-lg border border-[var(--qm-gold)]/40 bg-[var(--qm-surface)] px-3 py-2 text-xs font-medium text-[var(--qm-ink)] shadow-lg ${
-            hasMiniPlayer ? 'bottom-34 md:bottom-20' : 'bottom-18 md:bottom-5'
+            hasMiniPlayer
+              ? 'bottom-[calc(142px+env(safe-area-inset-bottom,0px))] md:bottom-24'
+              : 'bottom-18 md:bottom-5'
           }`}
         >
           <WifiOff className="w-3.5 h-3.5 text-[var(--qm-gold)]" />
@@ -209,7 +217,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <div
           role="status"
           className={`fixed right-4 z-50 rounded-lg bg-[var(--qm-ink)] text-[var(--qm-bg)] px-4 py-2.5 text-xs font-medium shadow-lg ${
-            hasMiniPlayer ? 'bottom-36 md:bottom-21' : 'bottom-20 md:bottom-6'
+            hasMiniPlayer
+              ? 'bottom-[calc(142px+env(safe-area-inset-bottom,0px))] md:bottom-24'
+              : 'bottom-20 md:bottom-6'
           }`}
         >
           {toastMessage}

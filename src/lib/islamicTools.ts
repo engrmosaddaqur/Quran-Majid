@@ -632,6 +632,110 @@ export function getHijriDateFormatted(
   return { formatted, day, month, year, gregorian };
 }
 
+const BANGLA_MONTHS_BN = [
+  'বৈশাখ', 'জ্যৈষ্ঠ', 'আষাঢ়', 'শ্রাবণ', 'ভাদ্র', 'আশ্বিন',
+  'কার্তিক', 'অগ্রহায়ণ', 'পৌষ', 'মাঘ', 'ফাল্গুন', 'চৈত্র',
+];
+
+const BANGLA_MONTHS_EN = [
+  'Boishakh', 'Joishtho', 'Asharh', 'Srabon', 'Bhadro', 'Ashwin',
+  'Kartik', 'Agrahayan', 'Poush', 'Magh', 'Falgun', 'Chaitro',
+];
+
+const BANGLA_MONTHS_AR = [
+  'بويشاخ', 'جويشتو', 'آشار', 'سرابون', 'بهادرو', 'آشوين',
+  'كارتيك', 'أغراهايان', 'بوش', 'ماغ', 'فالغون', 'تشايترو',
+];
+
+function isGregorianLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/**
+ * Converts a Gregorian date to the Revised Bangladesh Bangla Academy calendar (বঙ্গাব্দ).
+ * - Pohela Boishakh = 14 April every year.
+ * - First 6 months (Boishakh–Ashwin) = 31 days; Kartik–Magh & Chaitro = 30 days.
+ * - Falgun = 29 days (30 days in Gregorian leap years, i.e., Bangla year + 594).
+ */
+export function getBanglaDateParts(date: Date): {
+  day: number;
+  monthIndex: number;
+  year: number;
+} {
+  const gYear = date.getFullYear();
+  const gMonth = date.getMonth();
+  const gDay = date.getDate();
+
+  const currentUtc = Date.UTC(gYear, gMonth, gDay);
+  const pohelaBoishakhThisYearUtc = Date.UTC(gYear, 3, 14); // April 14
+
+  let banglaYear: number;
+  let startUtc: number;
+  if (currentUtc >= pohelaBoishakhThisYearUtc) {
+    banglaYear = gYear - 593;
+    startUtc = pohelaBoishakhThisYearUtc;
+  } else {
+    banglaYear = gYear - 594;
+    startUtc = Date.UTC(gYear - 1, 3, 14);
+  }
+
+  let remainingDays = Math.floor((currentUtc - startUtc) / 86_400_000);
+  const falgunDays = isGregorianLeapYear(banglaYear + 594) ? 30 : 29;
+  const monthLengths = [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, falgunDays, 30];
+
+  let monthIndex = 0;
+  while (monthIndex < 11 && remainingDays >= monthLengths[monthIndex]) {
+    remainingDays -= monthLengths[monthIndex];
+    monthIndex += 1;
+  }
+
+  return { day: remainingDays + 1, monthIndex, year: banglaYear };
+}
+
+export function getBanglaDateFormatted(
+  date: Date,
+  lang: 'en' | 'bn' | 'ar' = 'en'
+): {
+  formatted: string;
+  banglaScript: string;
+  day: string;
+  month: string;
+  year: string;
+} {
+  const { day: dNum, monthIndex, year: yNum } = getBanglaDateParts(date);
+  const safeIdx = Math.max(0, Math.min(11, monthIndex));
+  const banglaScript = `${toBnDigits(dNum)} ${BANGLA_MONTHS_BN[safeIdx]} ${toBnDigits(yNum)} বঙ্গাব্দ`;
+
+  if (lang === 'bn') {
+    return {
+      formatted: banglaScript,
+      banglaScript,
+      day: toBnDigits(dNum),
+      month: BANGLA_MONTHS_BN[safeIdx],
+      year: toBnDigits(yNum),
+    };
+  }
+  if (lang === 'ar') {
+    const day = toArDigits(dNum);
+    const month = BANGLA_MONTHS_AR[safeIdx];
+    const year = toArDigits(yNum);
+    return {
+      formatted: `${day} ${month} ${year} بنغالي`,
+      banglaScript,
+      day,
+      month,
+      year,
+    };
+  }
+  return {
+    formatted: `${dNum} ${BANGLA_MONTHS_EN[safeIdx]} ${yNum} BS`,
+    banglaScript,
+    day: String(dNum),
+    month: BANGLA_MONTHS_EN[safeIdx],
+    year: String(yNum),
+  };
+}
+
 export function formatMinutesDelta(mins: number, lang: 'en' | 'bn' | 'ar' = 'en'): string {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
