@@ -98,11 +98,20 @@ function configureBuildGradle() {
   fs.writeFileSync(gradlePath, gradle, 'utf8');
 
   // Suppress AGP strict check for Android 37.0 minor-version package naming
+  // and ensure Gradle resolves JDK 21 from JAVA_HOME for Kotlin jvmToolchain(21)
   const propsPath = path.join(ANDROID_DIR, 'gradle.properties');
   if (fs.existsSync(propsPath)) {
     let props = fs.readFileSync(propsPath, 'utf8');
+    let changed = false;
     if (!props.includes('android.suppressUnsupportedCompileSdk')) {
       props = `${props.trimEnd()}\nandroid.suppressUnsupportedCompileSdk=37,37.0\n`;
+      changed = true;
+    }
+    if (!props.includes('org.gradle.java.installations.fromEnv')) {
+      props = `${props.trimEnd()}\norg.gradle.java.installations.fromEnv=JAVA_HOME\n`;
+      changed = true;
+    }
+    if (changed) {
       fs.writeFileSync(propsPath, props, 'utf8');
     }
   }
@@ -118,11 +127,26 @@ function configureManifest() {
   }
   let xml = fs.readFileSync(manifestPath, 'utf8');
 
-  if (!xml.includes('android:usesCleartextTraffic')) {
-    xml = xml.replace(
-      '<application',
-      '<application\n        android:usesCleartextTraffic="false"\n        android:hardwareAccelerated="true"\n        android:supportsRtl="true"'
-    );
+  // Inspect only the opening <application ...> tag and add missing attributes individually
+  // (Capacitor 9's default template already declares android:supportsRtl="true").
+  const appTagMatch = xml.match(/<application\b[^>]*>/);
+  if (!appTagMatch) {
+    throw new Error('Could not find <application> tag in AndroidManifest.xml');
+  }
+  const requiredAppAttrs = [
+    ['android:usesCleartextTraffic', 'false'],
+    ['android:hardwareAccelerated', 'true'],
+    ['android:supportsRtl', 'true'],
+  ];
+  let updatedAppTag = appTagMatch[0];
+  for (const [attr, value] of requiredAppAttrs) {
+    const attrRegex = new RegExp(`\\b${attr}\\s*=\\s*"[^"]*"`);
+    if (!attrRegex.test(updatedAppTag)) {
+      updatedAppTag = updatedAppTag.replace('<application', `<application\n        ${attr}="${value}"`);
+    }
+  }
+  if (updatedAppTag !== appTagMatch[0]) {
+    xml = xml.replace(appTagMatch[0], updatedAppTag);
   }
 
   const requiredPermissions = [
@@ -178,24 +202,32 @@ function configureResources() {
 `
   );
 
+  const escapeXml = (str) =>
+    str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, "\\'");
+
   const stringsPath = path.join(RES_DIR, 'values', 'strings.xml');
   if (fs.existsSync(stringsPath)) {
     let strings = fs.readFileSync(stringsPath, 'utf8');
     strings = strings.replace(
       /<string name="app_name">.*?<\/string>/,
-      `<string name="app_name">${APP_NAME}</string>`
+      `<string name="app_name">${escapeXml(APP_NAME)}</string>`
     );
     strings = strings.replace(
       /<string name="title_activity_main">.*?<\/string>/,
-      `<string name="title_activity_main">${APP_NAME}</string>`
+      `<string name="title_activity_main">${escapeXml(APP_NAME)}</string>`
     );
     strings = strings.replace(
       /<string name="package_name">.*?<\/string>/,
-      `<string name="package_name">${APP_ID}</string>`
+      `<string name="package_name">${escapeXml(APP_ID)}</string>`
     );
     strings = strings.replace(
       /<string name="custom_url_scheme">.*?<\/string>/,
-      `<string name="custom_url_scheme">${APP_ID}</string>`
+      `<string name="custom_url_scheme">${escapeXml(APP_ID)}</string>`
     );
     fs.writeFileSync(stringsPath, strings, 'utf8');
   }
@@ -319,6 +351,33 @@ function configureIconsAndSplash() {
 `;
   writeXmlIfNeeded(path.join(RES_DIR, 'mipmap-anydpi-v26', 'ic_launcher.xml'), adaptiveIconXml);
   writeXmlIfNeeded(path.join(RES_DIR, 'mipmap-anydpi-v26', 'ic_launcher_round.xml'), adaptiveIconXml);
+
+  // Generate monochrome white vector notification icon (open Quran emblem)
+  const notificationIconXml = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M3,7.2C6.4,7.2 9.4,8.1 12,9.8C14.6,8.1 17.6,7.2 21,7.2L21,17.2C17.6,17.2 14.6,18.1 12,19.8C9.4,18.1 6.4,17.2 3,17.2Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M12,9.8L12,19.8" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,4.2a1.3,1.3 0 1,0 0,2.6a1.3,1.3 0 1,0 0,-2.6Z" />
+</vector>
+`;
+  writeXmlIfNeeded(path.join(RES_DIR, 'drawable', 'ic_stat_quran_majid.xml'), notificationIconXml);
 
   // Generate crisp emerald launch splash screens
   const splashCreated = generateSplash(fgSrc, path.join(RES_DIR, 'drawable', 'splash.png'), 480, 320);

@@ -20,7 +20,7 @@
       "showSpinner": false
     },
     "LocalNotifications": {
-      "smallIcon": "ic_launcher_foreground",
+      "smallIcon": "ic_stat_quran_majid",
       "iconColor": "#0B5D47"
     }
   }
